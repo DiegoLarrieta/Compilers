@@ -11,7 +11,8 @@ que necesita para correr, más su documento (`documentacion.html`).
 | `Entrega2` | Semántica de variables y cubo semántico   | `cubo_semantico.py`, `directorio.py`, puntos neurálgicos          |
 | `Entrega3` | Código de expresiones y estatutos lineales| `estructuras.py` (pilas y fila), `cuadruplos.py`                  |
 | `Entrega4` | Estatutos, funciones y direcciones virtuales | `memoria.py`, saltos (`GOTOF`/`GOTO`), `ERA`/`PARAM`/`GOSUB`     |
-| `Entrega5` | Máquina virtual (entrega final)           | Carpetas `semantica/` y `maquina/`; ver `Entrega5/README.md`      |
+| `Entrega5` | Máquina virtual                           | Carpetas `semantica/` y `maquina_virtual/`; ver `Entrega5/README.md` |
+| `Entrega6` | Entrega final                             | Compilador y máquina virtual completos; ver `Entrega6/README.md`  |
 
 ## Instalación
 
@@ -24,7 +25,7 @@ python3 -m venv .venv
 ## Uso
 
 ```bash
-cd Entrega5
+cd Entrega6
 ../.venv/bin/python main.py programas/factorial.bd                # compila y ejecuta
 ../.venv/bin/python main.py programas/funciones.bd --memoria      # además, la memoria al final
 cd ../Entrega4

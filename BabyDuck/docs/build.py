@@ -32,7 +32,9 @@ ENTREGAS = [
     ("Entrega 4", "Estatutos, funciones y direcciones virtuales",
      "Cuádruplos de if, else y while; declaración e invocación de funciones; direcciones virtuales."),
     ("Entrega 5", "Ejecución (máquina virtual)",
-     "Memoria de ejecución, máquina virtual que interpreta los cuádruplos, y el proyecto en su versión final."),
+     "Memoria de ejecución y máquina virtual que interpreta los cuádruplos."),
+    ("Entrega 6", "Compilador y máquina virtual",
+     "Compilador y máquina virtual completos: ejecuta programas BabyDuck de principio a fin."),
 ]
 
 FUENTES = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
@@ -129,10 +131,11 @@ PROFESORA = "Elda Quiroga"
 MATERIA = "Desarrollo de aplicaciones avanzadas de ciencias computacionales"
 CLAVE = "TC3002B"
 # Fecha y subtítulo de la portada formal de cada entrega.
-FECHAS = {3: "15 de noviembre del 2026", 4: "22 de noviembre del 2026", 5: "29 de noviembre del 2026"}
+FECHAS = {3: "15 de noviembre del 2026", 4: "22 de noviembre del 2026", 5: "29 de noviembre del 2026", 6: "30 de noviembre del 2026"}
 SUBTITULOS = {3: "código de expresiones y estatutos",
               4: "entrega #4",
-              5: "entrega #5"}
+              5: "entrega #5",
+              6: "entrega final"}
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 

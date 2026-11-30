@@ -1,0 +1,10 @@
+program diego;
+var a, b : int;
+
+main{
+    if(a>b){
+        b = a;
+    }
+    else {b = 0;};
+}
+end
