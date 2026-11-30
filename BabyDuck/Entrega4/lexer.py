@@ -17,12 +17,7 @@ import ply.lex as lex
 
 from errores import ErrorLexico
 
-# ---------------------------------------------------------------------------
-# Palabras reservadas
-# ---------------------------------------------------------------------------
-# Una palabra reservada tiene la misma forma que un identificador, así que no
-# se le escribe una expresión regular propia: primero se reconoce un ID y luego
-# se consulta este diccionario para ver si en realidad es palabra reservada.
+
 palabras_reservadas = {
     "program": "PROGRAM",
     "main": "MAIN",
@@ -38,9 +33,7 @@ palabras_reservadas = {
     "do": "DO",
 }
 
-# ---------------------------------------------------------------------------
-# Lista de tokens (PLY exige que se llame exactamente `tokens`)
-# ---------------------------------------------------------------------------
+
 tokens = [
     # Identificadores y constantes
     "ID",
@@ -74,6 +67,7 @@ tokens = [
 # ---------------------------------------------------------------------------
 # PLY ordena estas reglas de la expresión más larga a la más corta, por eso
 # "!=" se prueba antes que "=".
+# Aqui es importante el orden de las expresiones regulares, ya que si se pone "=" antes que "!=" , el lexer reconocera "=" y dejara "!" como un caracter no reconocido.
 t_PLUS = r"\+"
 t_MINUS = r"-"
 t_TIMES = r"\*"
@@ -100,46 +94,51 @@ t_ignore = " \t\r"
 # Tokens con acción: las funciones se prueban en el orden en que aparecen
 # ---------------------------------------------------------------------------
 def t_CTE_FLOAT(t):
-    r"\d+\.\d+"
+    r"\d+\.\d+" # Cualquier cantidad de dígitos,seguido de un punto seguido de cualquier cantidad de dígitos.
     # Va ANTES que CTE_INT: si no, "3.14" se leería como el entero 3.
-    t.value = float(t.value)
+    t.value = float(t.value) # utilizamos la función float() para convertir el lexema a un número de punto flotante.
     return t
 
 
 def t_CTE_INT(t):
-    r"\d+"
-    t.value = int(t.value)
+    r"\d+" # Uno o más dígitos.
+    t.value = int(t.value) # utilizamos la función int() para convertir el lexema a un número entero.
     return t
 
 
 def t_CTE_STRING(t):
-    r'"[^"\n]*"'
+    r'"[^"\n]*"' # Una comilla ,seguida de cualquier cantidad de caracteres que no sean comillas ni saltos de línea, seguida de otra comilla.
+    #Ejemplo : "Hola mundo" : valido , "Hola "mundo"" : Solo se queda "Hola " no valido
     # Letrero entre comillas dobles, en una sola línea. Se guarda sin comillas.
-    t.value = t.value[1:-1]
+    t.value = t.value[1:-1] 
     return t
 
 
 def t_ID(t):
-    r"[A-Za-z_][A-Za-z0-9_]*"
+    r"[A-Za-z_][A-Za-z0-9_]*" # 1er caracter Cualquier mayuscula o minúscula o guión bajo, seguida de cualquier cantidad de mayúsculas, minúsculas, dígitos o guiones bajos o números.
+    #Ejemplo : Hola_mundo_123 : valido , 123Hola_mundo : no valido , _hola_mundo : valido
     # Si el lexema es palabra reservada se cambia el tipo del token.
-    t.type = palabras_reservadas.get(t.value, "ID")
+    t.type = palabras_reservadas.get(t.value, "ID") # Busca en palabras reservadas , si es algo qeu esa se queda su calor y si no es una palabra reservada se queda como ID
     return t
 
 
 def t_newline(t):
-    r"\n+"
+    r"\n+" #cualquier cantidad de saltos de línea.
     # No genera token; solo lleva la cuenta de líneas para los mensajes de error.
-    t.lexer.lineno += len(t.value)
+    t.lexer.lineno += len(t.value) 
 
 
 def t_error(t):
     """PLY llama a esta función cuando ninguna expresión regular coincide."""
-    raise ErrorLexico(f"carácter no reconocido '{t.value[0]}'", t.lineno)
+    raise ErrorLexico(f"carácter no reconocido '{t.value[0]}'", t.lineno) # Se lanza un error léxico con el mensaje de error y la línea donde ocurrió.
 
 
 # ---------------------------------------------------------------------------
 # Funciones de apoyo
 # ---------------------------------------------------------------------------
+
+# En el proyecto no programamos un autómata a mano. 
+# Escribimos las regex en lexer.py, y esta línea le pide a PLY que arme la máquina que las reconoce: 
 def construir_lexer():
     """Crea un scanner nuevo (con su contador de líneas en 1)."""
     return lex.lex(module=sys.modules[__name__])
