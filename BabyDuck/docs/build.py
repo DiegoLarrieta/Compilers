@@ -31,6 +31,10 @@ ENTREGAS = [
     ("Entrega 3", "Cuádruplos", "Pilas, fila y traducción de expresiones y estatutos lineales a cuádruplos."),
     ("Entrega 4", "Estatutos, funciones y direcciones virtuales",
      "Cuádruplos de if, else y while; declaración e invocación de funciones; direcciones virtuales."),
+    ("Entrega 5", "Ejecución (máquina virtual)",
+     "Memoria de ejecución y máquina virtual que interpreta los cuádruplos."),
+    ("Entrega 6", "Compilador y máquina virtual",
+     "Compilador y máquina virtual completos: ejecuta programas BabyDuck de principio a fin."),
 ]
 
 FUENTES = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
@@ -49,7 +53,10 @@ def correr(carpeta, argumentos):
         [sys.executable] + argumentos, cwd=os.path.join(RAIZ, carpeta),
         capture_output=True, text=True,
     )
-    return (proceso.stdout + proceso.stderr).strip("\n")
+    salida = proceso.stdout + proceso.stderr
+    # PLY avisa de tokens sin usar (RETURN, entrega 5); el aviso se explica en el texto.
+    salida = "\n".join(l for l in salida.splitlines() if not l.startswith("WARNING:"))
+    return salida.strip("\n")
 
 
 def gramatica(carpeta):
@@ -124,9 +131,11 @@ PROFESORA = "Elda Quiroga"
 MATERIA = "Desarrollo de aplicaciones avanzadas de ciencias computacionales"
 CLAVE = "TC3002B"
 # Fecha y subtítulo de la portada formal de cada entrega.
-FECHAS = {3: "15 de noviembre del 2026", 4: "22 de noviembre del 2026"}
+FECHAS = {3: "15 de noviembre del 2026", 4: "22 de noviembre del 2026", 5: "29 de noviembre del 2026", 6: "30 de noviembre del 2026"}
 SUBTITULOS = {3: "código de expresiones y estatutos",
-              4: "entrega #4"}
+              4: "entrega #4",
+              5: "entrega #5",
+              6: "entrega final"}
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
