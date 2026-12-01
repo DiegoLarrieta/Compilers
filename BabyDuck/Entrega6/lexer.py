@@ -33,6 +33,7 @@ palabras_reservadas = {
     "while": "WHILE",
     "do": "DO",
     "return": "RETURN",
+    "read": "READ",
 }
 
 # Todos los tokens del lenguaje. Al final se le suman las palabras reservadas,

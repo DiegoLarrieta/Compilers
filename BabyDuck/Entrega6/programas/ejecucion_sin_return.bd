@@ -1,0 +1,16 @@
+program p;
+var a : int;
+int signo(n : int) [
+    {
+        if (n > 0) {
+            return 1;
+        };
+    }
+];
+main {
+    a = signo(5);
+    print("signo de 5:", a);
+    a = signo(0);
+    print("nunca llega aqui");
+}
+end

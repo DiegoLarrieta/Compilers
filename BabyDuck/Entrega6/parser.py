@@ -22,12 +22,15 @@ Lista de puntos (los números son los del documento):
   Directorio y variables
     S1  p_inicio_programa       da de alta el programa (alcance global)
     S2  p_declaracion           da de alta las variables de `x, y : int;`
-    S3  p_nombre_funcion        da de alta la función
+    S3  p_nombre_funcion        da de alta la función (void, int o float); si
+                                tiene tipo, le aparta su buzón global de regreso
     S4  p_parametro             da de alta el parámetro
     S5  p_funcion               regresa al alcance global
     S6  p_destino_asignacion    la variable de la izquierda del = debe existir
     S7  p_operando_id           la variable de una expresión debe existir
     S8  p_inicio_llamada        la función llamada debe existir
+    S9  p_estatuto_return       return solo en funciones int/float, y del tipo correcto
+    S10 p_funcion               una función int/float debe tener al menos un return
 
   Expresiones, asignación y print
      1  p_operando_id                   mete la variable a PilaO
@@ -45,6 +48,7 @@ Lista de puntos (los números son los del documento):
     13  p_elemento_print                genera (print, _, _, valor)
     14  p_elemento_print_letrero        genera (print, _, _, "letrero")
     30  p_estatuto_print                genera (PRINTLN, _, _, _)
+    31  p_estatuto_read                 la variable debe existir; genera (READ, _, _, variable)
 
   if, while y funciones
     17  p_inicio_programa       genera el GOTO a main (pendiente)
@@ -56,9 +60,11 @@ Lista de puntos (los números son los del documento):
     22  p_estatuto_while        genera GOTO de regreso y rellena el GOTOF
     23  p_variables_funcion     anota dónde empieza la función
     24  p_funcion               genera ENDFUNC
-    25  p_inicio_llamada        genera ERA
+    25  p_inicio_llamada        genera ERA y mete un fondo falso
     26  p_argumento             genera PARAM
-    27  p_llamada               genera GOSUB
+    27  p_llamada_funcion       quita el fondo falso y genera GOSUB
+    32  p_estatuto_return       genera (RETURN, valor, _, buzón)
+    33  p_operando_llamada      copia el buzón a un temporal: (=, buzón, _, t1)
     28  p_inicio_main           rellena el GOTO a main
     29  p_programa              genera END
 """
@@ -133,7 +139,8 @@ def p_tipo(p):
     p[0] = p[1]
 
 
-# Funciones:  void suma(a : int, b : int) [ var k : int; { ... } ];
+# Funciones:  void saluda(a : int) [ var k : int; { ... } ];
+#             int suma(a : int, b : int) [ { return a + b; } ];
 
 def p_funciones(p):
     '''funciones : funcion funciones
@@ -142,17 +149,18 @@ def p_funciones(p):
 # Funcion: suma ( )
 def p_funcion(p):
     'funcion : nombre_funcion LPAREN parametros RPAREN variables_funcion body RBRACKET SEMICOLON'
-    # Puntos 24 y S5: terminó la función. Genera ENDFUNC y regresa al alcance global.
+    # Puntos 24, S5 y S10: terminó la función. Si es int/float debe tener return.
+    # Genera ENDFUNC y regresa al alcance global.
     generador.fin_funcion()
-    directorio.fin_funcion()
+    directorio.fin_funcion(p.lineno(8))
 
 
-# Solo utilizamos void como tipo de retorno
 def p_nombre_funcion(p):
-    'nombre_funcion : VOID ID'
-    # Punto S3. Ejemplo: `void suma` da de alta 'suma'. Lo que se declare
-    # después es local a ella.
-    directorio.crear_funcion(p[2], p.lineno(2))
+    '''nombre_funcion : VOID ID
+                      | tipo ID'''
+    # Punto S3. Ejemplo: `int suma` da de alta 'suma' con tipo int y le aparta
+    # su buzón global. Lo que se declare después es local a ella.
+    directorio.crear_funcion(p[2], p[1], p.lineno(2))
 
 
 def p_variables_funcion(p):
@@ -179,14 +187,39 @@ def p_parametro(p):
 # Estatutos
 # ---------------------------------------------------------------------------
 def p_body(p):
-    '''body      : LBRACE estatutos RBRACE
-    estatutos : estatuto estatutos
-              | vacio
-    estatuto  : asignacion
-              | estatuto_if
-              | estatuto_while
-              | llamada
-              | estatuto_print'''
+    'body : LBRACE estatutos RBRACE'
+
+
+def p_estatutos(p):
+    '''estatutos : estatuto estatutos
+                 | vacio'''
+
+
+def p_estatuto(p):
+    '''estatuto : asignacion
+                | estatuto_if
+                | estatuto_while
+                | llamada
+                | estatuto_read
+                | estatuto_return
+                | estatuto_print'''
+
+
+# --- read:  read(x); -------------------------------------------------------
+def p_estatuto_read(p):
+    'estatuto_read : READ LPAREN ID RPAREN SEMICOLON'
+    # La variable debe existir. Va a PilaO y se genera (READ, _, _, variable).
+    variable = directorio.buscar_variable(p[3], p.lineno(3))
+    generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
+    generador.generar_read()
+
+
+# --- return:  return a + b; ----------------------------------------------
+def p_estatuto_return(p):
+    'estatuto_return : RETURN expresion SEMICOLON'
+    # Puntos S9 y 32: solo dentro de una función int/float, con un valor que se
+    # pueda asignar a su tipo. Genera (RETURN, valor, _, buzón).
+    generador.generar_return(directorio.funcion_actual(), p.lineno(1))
 
 
 # --- Asignación:  x = y + 1; ----------------------------------------------
@@ -251,11 +284,17 @@ def p_inicio_while(p):
     generador.inicio_while()
 
 
-# --- Llamada:  suma(3, 4 * 2); --------------------------------------------
+# --- Llamada:  saluda(3, 4 * 2);   o, dentro de una expresión,  x = suma(1, 2) * 3;
 def p_llamada(p):
-    'llamada : inicio_llamada argumentos RPAREN SEMICOLON'
-    # Punto 27: revisa cuántos argumentos llegaron y genera (GOSUB, función, _, inicio).
-    generador.generar_gosub(p.lineno(3))
+    'llamada : llamada_funcion SEMICOLON'
+    # Como estatuto. Si la función es int/float, su valor simplemente no se usa.
+
+
+def p_llamada_funcion(p):
+    'llamada_funcion : inicio_llamada argumentos RPAREN'
+    # Punto 27: revisa cuántos argumentos llegaron, quita el fondo falso y
+    # genera (GOSUB, función, _, inicio). Pasa la función hacia arriba.
+    p[0] = generador.generar_gosub(p.lineno(3))
 
 
 def p_argumentos(p):
@@ -267,7 +306,9 @@ def p_argumentos(p):
 
 def p_inicio_llamada(p):
     'inicio_llamada : ID LPAREN'
-    # Puntos S8 y 25: la función debe existir. Genera (ERA, _, _, función).
+    # Puntos S8 y 25: la función debe existir. Genera (ERA, _, _, función) y
+    # mete un fondo falso para que los argumentos no se mezclen con la expresión
+    # que rodea a la llamada.
     funcion = directorio.buscar_funcion(p[1], p.lineno(1))
     generador.generar_era(funcion)
 
@@ -309,7 +350,7 @@ def p_elemento_print_letrero(p):
 #   expresion  ->  > < !=
 #   exp        ->  + -
 #   termino    ->  * /
-#   factor     ->  ( ), números, variables
+#   factor     ->  ( ), números, variables, llamadas a función
 # `exp : exp + termino` (recursión izquierda) hace que a - b - c sea (a - b) - c.
 def p_expresion(p):
     '''expresion : exp
@@ -371,6 +412,13 @@ def p_operando_id(p):
     # Puntos S7 y 1: la variable debe existir. Va a PilaO y su tipo a PTipos.
     variable = directorio.buscar_variable(p[1], p.lineno(1))
     generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
+
+
+def p_operando_llamada(p):
+    'operando : llamada_funcion'
+    # Punto 33: la función debe ser int/float. Copia su buzón a un temporal,
+    # (=, buzón, _, t1), y el temporal va a PilaO.
+    generador.recibir_valor_de_regreso(p[1], p.lexer.lineno)
 
 
 def p_operando_constante(p):

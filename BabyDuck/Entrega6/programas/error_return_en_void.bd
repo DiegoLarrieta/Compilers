@@ -1,0 +1,10 @@
+program p;
+void saluda() [
+    {
+        return 1;
+    }
+];
+main {
+    saluda();
+}
+end

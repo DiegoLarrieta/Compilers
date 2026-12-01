@@ -18,6 +18,7 @@ Ejemplo:  a = b + c * 2;   ->   (*, c, 2, t1)   (+, b, t1, t2)   (=, t2, _, a)
 from semantica.cuadruplo import Cuadruplo
 from semantica.cubo_semantico import BOOL, ERROR, FLOAT, INT, tipo_resultante
 from semantica.direcciones import CONSTANTE, LETRERO, Direcciones, segmento_y_tipo
+from semantica.directorio import TIPO_PROGRAMA, TIPO_VOID
 from semantica.errores import ErrorSemantico
 from semantica.estructuras import Fila, Pila
 
@@ -164,9 +165,9 @@ class GeneradorCuadruplos:
         self.pila_tipos.meter(tipo)
         self._anotar("negar", cuadruplo)
 
-    # ------------------------------------------------------------------
-    # Asignación y print
-    # ------------------------------------------------------------------
+
+    # Asignación y print y read
+
     def generar_asignacion(self, linea=None):
         """(=, valor, _, destino). El cubo dice si el tipo se puede asignar."""
         self.pila_operadores.sacar()   # el "="
@@ -190,6 +191,11 @@ class GeneradorCuadruplos:
 
     def generar_println(self):
         self._anotar("fin de print", self._generar("PRINTLN", None, None, None))
+
+    def generar_read(self):
+        """(READ, _, _, variable). La variable está en el tope de PilaO."""
+        variable, _ = self._sacar_operando()
+        self._anotar("generar read", self._generar("READ", None, None, variable))
 
     # ------------------------------------------------------------------
     # if y while
@@ -264,8 +270,13 @@ class GeneradorCuadruplos:
         self._anotar("fin de función", self._generar("ENDFUNC", None, None, None))
 
     def generar_era(self, funcion):
-        """(ERA, _, _, función). Empieza a contar los argumentos de esta llamada."""
+        """
+        (ERA, _, _, función). Empieza a contar los argumentos de esta llamada.
+        Mete un fondo falso: si la llamada está a media expresión (`a + f(b)`),
+        los argumentos no deben tocar los operadores que esperan afuera.
+        """
         self.pila_llamadas.meter([funcion, 0])
+        self.pila_operadores.meter(FONDO_FALSO)
         cuadruplo = self._generar("ERA", None, None, funcion.nombre)
         self._anotar(f"ERA {funcion.nombre}", cuadruplo)
 
@@ -303,8 +314,51 @@ class GeneradorCuadruplos:
                 f"la función '{funcion.nombre}' espera {esperados} argumento"
                 f"{'' if esperados == 1 else 's'} y recibió {recibidos}", linea,
             )
+        self.pila_operadores.sacar()   # el fondo falso de generar_era
         cuadruplo = self._generar("GOSUB", funcion.nombre, None, funcion.inicio)
         self._anotar(f"GOSUB {funcion.nombre}", cuadruplo)
+        return funcion
+
+    def generar_return(self, funcion, linea=None):
+        """
+        `return expresión;`: el valor está en el tope de PilaO. Genera
+        (RETURN, valor, _, buzón): copia el valor al buzón global y sale.
+        """
+        valor, tipo_valor = self._sacar_operando()
+        if funcion.tipo == TIPO_PROGRAMA:
+            raise ErrorSemantico("return solo se puede usar dentro de una función", linea)
+        if funcion.tipo == TIPO_VOID:
+            raise ErrorSemantico(
+                f"la función '{funcion.nombre}' es void y no puede regresar un valor", linea
+            )
+        if tipo_resultante("=", funcion.tipo, tipo_valor) == ERROR:
+            raise ErrorSemantico(
+                f"la función '{funcion.nombre}' es {funcion.tipo} y se quiso regresar "
+                f"un {tipo_valor}", linea,
+            )
+        funcion.tiene_return = True
+        self.nombres[funcion.direccion_retorno] = funcion.nombre
+        cuadruplo = self._generar("RETURN", valor, None, funcion.direccion_retorno)
+        self._anotar("generar return", cuadruplo)
+
+    def recibir_valor_de_regreso(self, funcion, linea=None):
+        """
+        Una llamada a media expresión: `x = suma(1, 2) * 3;`. Justo después del
+        GOSUB copia el buzón a un temporal, (=, buzón, _, t1), y el temporal
+        entra a PilaO como cualquier operando. Se copia de inmediato porque
+        otra llamada a la misma función (recursión) pisaría el buzón.
+        """
+        if funcion.tipo == TIPO_VOID:
+            raise ErrorSemantico(
+                f"la función '{funcion.nombre}' es void: no regresa un valor y no "
+                f"se puede usar en una expresión", linea,
+            )
+        self.nombres[funcion.direccion_retorno] = funcion.nombre
+        temporal = self._nuevo_temporal(funcion.tipo)
+        cuadruplo = self._generar("=", funcion.direccion_retorno, None, temporal)
+        self.pila_operandos.meter(temporal)
+        self.pila_tipos.meter(funcion.tipo)
+        self._anotar(f"valor de {funcion.nombre}", cuadruplo)
 
     # ------------------------------------------------------------------
     # Para mostrar

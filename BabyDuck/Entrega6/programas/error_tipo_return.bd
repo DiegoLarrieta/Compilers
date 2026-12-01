@@ -1,0 +1,10 @@
+program p;
+int mitad(n : int) [
+    {
+        return n / 2.0;
+    }
+];
+main {
+    print(mitad(4));
+}
+end

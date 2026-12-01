@@ -1,0 +1,11 @@
+program p;
+var a : int;
+int doble(n : int) [
+    {
+        a = n * 2;
+    }
+];
+main {
+    a = doble(3);
+}
+end

@@ -193,7 +193,7 @@ class PruebasParserInvalidos(unittest.TestCase):
             "program p; void f() { } ; main { } end",        # faltan corchetes
             "program p; void f() [ { } ] main { } end",      # falta ';' tras ']'
             "program p; void f(a) [ { } ]; main { } end",    # parámetro sin tipo
-            "program p; int f() [ { } ]; main { } end",      # solo existen funciones void
+            "program p; bool f() [ { } ]; main { } end",     # bool no es un tipo de función
         ]
         for caso in casos:
             with self.subTest(codigo=caso):

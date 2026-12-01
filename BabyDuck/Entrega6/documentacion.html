@@ -115,324 +115,195 @@ td code { white-space: nowrap; }
 <h1>Entrega 6: Compilador y máquina virtual</h1>
 <p class="lead">Compilador y máquina virtual completos: ejecuta programas BabyDuck de principio a fin.</p>
 <ol class="ruta" aria-label="Entregas del proyecto"><li>Entrega 0 · Léxico y gramática</li><li>Entrega 1 · Scanner y parser</li><li>Entrega 2 · Semántica de variables</li><li>Entrega 3 · Cuádruplos</li><li>Entrega 4 · Estatutos, funciones y direcciones virtuales</li><li>Entrega 5 · Ejecución (máquina virtual)</li><li aria-current="step">Entrega 6 · Compilador y máquina virtual</li></ol>
-<h2>1. Avance real de esta entrega</h2>
-<p>El compilador está completo de principio a fin: análisis léxico y sintáctico, semántica, generación de cuádruplos con direcciones virtuales y la máquina virtual que ejecuta el programa. <code>main.py</code> compila y ejecuta cualquier programa <code>.bd</code>.</p>
-<div class="tabla"><table>
-<thead><tr><th>Elemento que pide la entrega final</th><th>Estado</th><th>Detalle</th></tr></thead>
-<tbody>
-<tr><td>1. Interpretar todos los códigos de operación de BabyDuck</td><td class="ok">Completo</td><td>La máquina virtual (<code>maquina_virtual/</code>) ejecuta los 18 códigos de operación que genera el compilador: aritméticos, relacionales, asignación, <code>PRINT</code>/<code>PRINTLN</code>, saltos y llamadas a funciones (sección 6).</td></tr>
-<tr><td>2a. Estructuras de la memoria de ejecución: descripción, versión gráfica y métodos de acceso</td><td class="ok">Completo</td><td>Sección 4.</td></tr>
-<tr><td>2b. Cómo las direcciones virtuales indexan la memoria</td><td class="ok">Completo</td><td>Sección 5.</td></tr>
-<tr><td>2c. TestCases que demuestran el funcionamiento</td><td class="ok">Completo</td><td>141 pruebas automáticas por tema, más programas de ejemplo con su salida real (sección 9).</td></tr>
-<tr><td>2d. Lenguaje, gramática y puntos neurálgicos en su última versión</td><td class="ok">Completo</td><td>Secciones 7 y 8. La gramática se saca del parser al construir este documento.</td></tr>
-<tr><td>Funciones con tipo y estatuto <code>return</code></td><td>Pendiente</td><td>Por ahora todas las funciones son <code>void</code>; para sacar un resultado se usa una variable global. La palabra <code>return</code> está reservada en el lexer, pero no hay regla que la use (por eso PLY avisa <code>Token 'RETURN' defined, but not used</code>).</td></tr>
-<tr><td>Estatuto <code>read</code></td><td>Pendiente</td><td>Todavía no hay lectura de datos del usuario.</td></tr>
-</tbody></table></div>
+<h2>1. Qué es este proyecto</h2>
+<p>Este proyecto es un <strong>compilador y una máquina virtual para BabyDuck</strong>, un lenguaje imperativo pequeño. Recibe un archivo <code>.bd</code>, revisa que esté bien escrito y que tenga sentido, lo traduce a una lista de instrucciones de cuatro campos (<strong>cuádruplos</strong>) y después ejecuta esas instrucciones.</p>
+<pre><code>  programa.bd
+      │
+      ▼
+┌───────────────┐   tokens   ┌──────────────────────────────────────────┐
+│ ANÁLISIS      │──────────▶│ ANÁLISIS SINTÁCTICO  (parser.py)         │
+│ LÉXICO        │            │  cada regla de la gramática tiene sus    │
+│ (lexer.py)    │            │  PUNTOS NEURÁLGICOS, que llaman a:       │
+└───────────────┘            │   · semántica  (directorio, tablas,      │
+                             │                 cubo semántico)          │
+                             │   · direcciones virtuales                │
+                             │   · generador de cuádruplos              │
+                             └──────────────────┬───────────────────────┘
+                                                │ cuádruplos + tabla de constantes
+                                                │ + directorio de funciones
+                                                ▼
+                             ┌──────────────────────────────────────────┐
+                             │ MÁQUINA VIRTUAL  (maquina_virtual/)      │
+                             │  memoria de ejecución + ciclo que        │
+                             │  ejecuta un cuádruplo tras otro          │
+                             └──────────────────┬───────────────────────┘
+                                                ▼
+                                       salida del programa</code></pre>
+<p>Es un compilador de <strong>una sola pasada</strong>: no se construye un árbol de sintaxis. Mientras el parser reconoce el programa, los puntos neurálgicos van llenando las tablas y generando los cuádruplos. Si en cualquier momento hay un error (léxico, sintáctico o semántico), se detiene y lo reporta con su número de línea. Si compila, la máquina virtual lo ejecuta.</p>
 
-<h2>2. Cambios de la etapa final</h2>
-<p>El código de esta entrega es el de la entrega 5; aquí se reúne como versión final. Estos son los cambios de la última etapa del proyecto:</p>
-<ul>
-<li><strong>Máquina virtual nueva</strong> (<code>maquina_virtual/maquina.py</code> y <code>maquina_virtual/memoria.py</code>).</li>
-<li><strong>Cuádruplo nuevo <code>PRINTLN</code></strong> (punto neurálgico 30). Antes <code>print("total", x)</code> generaba dos <code>print</code> sueltos y la máquina no sabía si iban en el mismo renglón. Ahora cada <code>print</code> agrega un valor al renglón y <code>PRINTLN</code> lo imprime.</li>
-<li><strong>El proyecto se ordenó en carpetas</strong> para que sea fácil de navegar: <code>semantica/</code> (todo lo que se hace en los puntos neurálgicos) y <code>maquina_virtual/</code> (la ejecución). La tabla de variables y la de constantes tienen su propio archivo, <code>semantica/tablas.py</code>.</li>
-<li><strong>Los puntos neurálgicos se reescribieron sin reglas vacías.</strong> Cada punto quedó pegado a la palabra donde ocurre, en su propia regla: por ejemplo <code>inicio_while : WHILE</code>. Las acciones son las mismas y los cuádruplos generados son idénticos a los de la entrega 4 (más los <code>PRINTLN</code>). La gramática bajó de 86 a 74 producciones y de 158 a 135 estados LALR, sin conflictos.</li>
-<li><strong>Las expresiones usan recursión izquierda</strong> (<code>exp : exp operador_suma termino</code>), así <code>a - b - c</code> se agrupa como <code>(a - b) - c</code> por la forma de la regla.</li>
-<li><strong>Las pruebas se agruparon por tema</strong> en la carpeta <code>pruebas/</code>.</li>
-</ul>
+<h2>2. Tecnología usada y por qué</h2>
+<div class="tabla"><table>
+<thead><tr><th>Herramienta</th><th>Para qué</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td><strong>Python 3</strong></td><td>Todo el proyecto: compilador, máquina virtual y pruebas.</td><td>Se lee casi como pseudocódigo, así que el código sirve también como explicación de los algoritmos del curso. Sus diccionarios y listas cubren las estructuras que se necesitan (tablas hash para buscar por nombre, listas como pilas y filas) sin librerías extra.</td></tr>
+<tr><td><strong>PLY 3.11</strong> (Python Lex-Yacc)</td><td>Generar el analizador léxico (<code>ply.lex</code>) y el sintáctico (<code>ply.yacc</code>, LALR(1)).</td><td>Es la única dependencia externa (<code>requirements.txt</code>). Se eligió frente a Lark, ANTLR y SLY por tres razones: (1) es el mismo modelo lex/yacc de flex/bison, que se usó en la tarea previa; (2) las reglas se escriben dentro de funciones de Python y su código <strong>corre en el momento en que la regla se completa</strong>, que es justo lo que pide un punto neurálgico (con Lark o ANTLR habría que recorrer un árbol después); (3) no genera archivos de código aparte ni necesita Java. El costo aceptado es que la gramática va en BNF puro: lo opcional y las repeticiones se escriben con recursión y una regla <code>vacio</code>.</td></tr>
+<tr><td><strong>unittest</strong> (biblioteca estándar)</td><td>Las pruebas automáticas.</td><td>Viene con Python: no hay que instalar nada para correr las pruebas.</td></tr>
+</tbody></table></div>
+<p>Todo lo demás (pilas, filas, tablas, cubo semántico, direcciones, memoria de ejecución) está implementado a mano en el proyecto, porque es justo lo que el curso pide construir.</p>
+
+<h2>3. Cómo está organizado el código</h2>
 <pre><code>Entrega6/
-├── main.py                 compila y ejecuta un programa .bd
-├── lexer.py                texto → tokens
-├── parser.py               gramática y puntos neurálgicos
-├── semantica/
-│   ├── directorio.py          directorio de funciones
-│   ├── tablas.py              tabla de variables y tabla de constantes
-│   ├── cubo_semantico.py      tipo resultante de cada operación
-│   ├── direcciones.py         direcciones virtuales
-│   ├── generador.py           genera los cuádruplos
-│   ├── cuadruplo.py           el cuádruplo y la lista de operadores
-│   ├── estructuras.py         Pila y Fila
-│   └── errores.py             errores léxicos, sintácticos, semánticos y de ejecución
-├── maquina_virtual/
-│   ├── maquina.py             ciclo de ejecución
-│   └── memoria.py             memoria de ejecución
-├── programas/              programas de ejemplo
-└── pruebas/                pruebas automáticas</code></pre>
-
-<h2>3. Cuádruplos de declaración e invocación de funciones</h2>
+├── main.py                  ← punto de entrada: compila y ejecuta un programa .bd
+├── lexer.py                 1. texto → tokens
+├── parser.py                2. tokens → gramática + puntos neurálgicos
+│
+├── semantica/               3. lo que hace el compilador en cada punto neurálgico
+│   ├── directorio.py           directorio de funciones
+│   ├── tablas.py               tabla de variables y tabla de constantes
+│   ├── cubo_semantico.py       tipo resultante de cada operación (o error)
+│   ├── direcciones.py          direcciones virtuales
+│   ├── generador.py            genera los cuádruplos con las pilas
+│   ├── cuadruplo.py            qué es un cuádruplo y la lista de operadores
+│   ├── estructuras.py          Pila y Fila
+│   └── errores.py              los cuatro tipos de error
+│
+├── maquina_virtual/         4. ejecuta los cuádruplos
+│   ├── maquina.py              el ciclo de ejecución
+│   └── memoria.py              memoria de ejecución y registros de activación
+│
+├── programas/               programas de ejemplo (.bd), correctos y con errores
+├── pruebas/                 pruebas automáticas, una por tema
+├── requirements.txt         ply==3.11
+└── README.md                guía rápida: cómo correrlo y dónde hacer cada cambio</code></pre>
 <div class="tabla"><table>
-<thead><tr><th>Momento</th><th>Cuádruplo</th><th>Qué guarda el compilador</th></tr></thead>
+<thead><tr><th>Archivo</th><th>Qué hace</th><th>Lo principal que contiene</th></tr></thead>
 <tbody>
-<tr><td>Inicio del programa</td><td><code>(GOTO, _, _, inicio de main)</code></td><td>El código de las funciones va antes de main; se rellena al llegar a <code>main</code>.</td></tr>
-<tr><td>Declaración: inicio del cuerpo</td><td>—</td><td>En el directorio, <code>inicio</code> = número del primer cuádruplo de la función.</td></tr>
-<tr><td>Declaración: fin</td><td><code>(ENDFUNC, _, _, _)</code></td><td>En el directorio, <code>recursos</code> = cuántas direcciones locales y temporales de cada tipo usó la función.</td></tr>
-<tr><td>Llamada: nombre</td><td><code>(ERA, _, _, función)</code></td><td>La máquina reserva la memoria de la función con sus <code>recursos</code>.</td></tr>
-<tr><td>Llamada: cada argumento</td><td><code>(PARAM, dir. argumento, _, dir. parámetro)</code></td><td>Se valida el tipo con la regla de asignación del cubo.</td></tr>
-<tr><td>Llamada: fin</td><td><code>(GOSUB, función, _, inicio)</code></td><td>Se valida el número de argumentos.</td></tr>
+<tr><td><code>main.py</code></td><td>Lee el archivo, lo compila y, si no hay errores, lo ejecuta. Con opciones muestra lo de en medio.</td><td><code>main()</code>; opciones <code>--cuadruplos</code>, <code>--tablas</code>, <code>--traza</code>, <code>--memoria</code></td></tr>
+<tr><td><code>lexer.py</code></td><td>Define con expresiones regulares cada token. PLY arma con ellas el autómata.</td><td><code>palabras_reservadas</code>, <code>tokens</code>, funciones <code>t_*</code>, <code>construir_lexer()</code></td></tr>
+<tr><td><code>parser.py</code></td><td>La gramática de BabyDuck. Cada función <code>p_*</code> tiene una regla en su docstring y, en su cuerpo, el punto neurálgico de esa regla.</td><td>Funciones <code>p_*</code>, <code>compilar(codigo)</code>, clase <code>Compilacion</code></td></tr>
+<tr><td><code>semantica/directorio.py</code></td><td>Guarda cada función con su tipo, parámetros, dónde empieza, cuánta memoria usa y su tabla de variables. Lleva el alcance actual.</td><td><code>DirectorioFunciones</code>, <code>Funcion</code>; <code>crear_funcion</code>, <code>agregar_variable</code>, <code>buscar_variable</code>, <code>buscar_funcion</code></td></tr>
+<tr><td><code>semantica/tablas.py</code></td><td>Tabla de variables de un alcance y tabla de constantes del programa.</td><td><code>TablaVariables</code>, <code>Variable</code>, <code>TablaConstantes</code></td></tr>
+<tr><td><code>semantica/cubo_semantico.py</code></td><td>Dice de qué tipo es el resultado de cada operación, o si es error.</td><td><code>CUBO</code>, <code>tipo_resultante(op, izq, der)</code></td></tr>
+<tr><td><code>semantica/direcciones.py</code></td><td>Reparte las direcciones virtuales por segmento y tipo, y hace la operación inversa.</td><td><code>BASES</code>, <code>Segmento</code>, <code>Direcciones</code>, <code>segmento_y_tipo(dirección)</code></td></tr>
+<tr><td><code>semantica/generador.py</code></td><td>Las pilas del compilador y un método por cada acción de generación de código.</td><td><code>GeneradorCuadruplos</code>: <code>resolver</code>, <code>generar_asignacion</code>, <code>generar_gotof</code>, <code>generar_era</code>, <code>generar_return</code>…</td></tr>
+<tr><td><code>semantica/cuadruplo.py</code></td><td>Un cuádruplo: versión con direcciones (la que se ejecuta) y versión con nombres (para leerla).</td><td><code>Cuadruplo</code>, <code>rellenar(destino)</code></td></tr>
+<tr><td><code>semantica/estructuras.py</code></td><td>Las estructuras de datos del curso.</td><td><code>Pila</code> (meter, sacar, tope), <code>Fila</code> (encolar, desencolar)</td></tr>
+<tr><td><code>semantica/errores.py</code></td><td>Un tipo de error por fase, todos con mensaje y línea.</td><td><code>ErrorLexico</code>, <code>ErrorSintactico</code>, <code>ErrorSemantico</code>, <code>ErrorEjecucion</code></td></tr>
+<tr><td><code>maquina_virtual/maquina.py</code></td><td>Ejecuta los cuádruplos uno por uno, desde el 1 hasta <code>END</code>.</td><td><code>MaquinaVirtual</code>: <code>ejecutar</code>, <code>ejecutar_cuadruplo</code>, <code>leer</code>, <code>escribir</code>, <code>memoria_de</code></td></tr>
+<tr><td><code>maquina_virtual/memoria.py</code></td><td>La memoria de ejecución: convierte una dirección virtual en una casilla.</td><td><code>MemoriaEjecucion</code>, <code>RegistroActivacion</code></td></tr>
 </tbody></table></div>
-<p class="pie-codigo">programas/funciones.bd: parámetros, variable local, int pasado a parámetro float y recursión</p>
-<pre><code>program funciones;
-var total : int;
-    promedio : float;
 
-void suma(a : int, b : int) [
+<h2>4. El lenguaje BabyDuck</h2>
+<p>Un programa tiene un nombre, variables globales opcionales, funciones opcionales y un bloque <code>main</code>.</p>
+<ul>
+<li><strong>Tipos de dato:</strong> <code>int</code> y <code>float</code>. Las comparaciones dan un <code>bool</code> interno, que solo se usa en las condiciones.</li>
+<li><strong>Funciones:</strong> <code>void</code>, <code>int</code> o <code>float</code>, con parámetros y variables locales. Las de tipo regresan un valor con <code>return</code> y se pueden usar dentro de expresiones. Se permite la recursión.</li>
+<li><strong>Estatutos:</strong> asignación, <code>if</code>/<code>else</code>, <code>while … do</code>, llamada a función, <code>print</code>, <code>read</code> y <code>return</code>.</li>
+<li><strong>Expresiones:</strong> <code>+ - * /</code>, <code>&gt; &lt; !=</code>, paréntesis y menos unario.</li>
+</ul>
+<p class="pie-codigo">programas/funciones_con_tipo.bd</p>
+<pre><code>program con_tipo;
+var n, r : int;
+    x : float;
+
+int factorial(k : int) [
     {
-        total = a + b;
+        if (k &lt; 2) {
+            return 1;
+        };
+        return k * factorial(k - 1);
     }
 ];
 
-void escala(valor : float, veces : int) [
-    var k : int;
+int suma(a : int, b : int) [
     {
-        k = 0;
-        while (k &lt; veces) do {
-            valor = valor * 2.0;
-            k = k + 1;
-        };
-        promedio = valor;
+        return a + b;
     }
 ];
 
-void cuenta(n : int) [
+float mitad(v : float) [
     {
-        if (n &gt; 0) {
-            print(n);
-            cuenta(n - 1);
-        };
+        return v / 2;
     }
 ];
 
 main {
-    suma(3, 4 * 2);
-    escala(total, 3);
-    escala(1.5, total - 9);
-    cuenta(3);
-    print("total", total, "promedio", promedio);
+    n = 5;
+    r = factorial(n);
+    print("factorial de", n, "=", r);
+    print("en una expresion:", 1 + suma(2, 3) * 2);
+    print("anidadas:", suma(suma(1, 2), factorial(3)));
+    x = mitad(7);
+    print("mitad de 7 =", x, "y negada", -mitad(7));
 }
 end</code></pre>
-<pre><code>$ python main.py programas/funciones.bd --tablas --cuadruplos
-DIRECTORIO DE FUNCIONES Y TABLAS DE VARIABLES (con direcciones)
-[global] programa 'funciones'
-    recursos: global int=1 float=1 | temporal int=2 | constante int=6 float=2 letrero=2
-    total        int      1000  variable
-    promedio     float    2000  variable
-[función] void suma(int, int)  inicia en el cuádruplo 2
-    recursos: local int=2 | temporal int=1
-    a            int      3000  parámetro
-    b            int      3001  parámetro
-[función] void escala(float, int)  inicia en el cuádruplo 5
-    recursos: local int=2 float=1 | temporal int=1 float=1 bool=1
-    valor        float    4000  parámetro
-    veces        int      3000  parámetro
-    k            int      3001  variable
-[función] void cuenta(int)  inicia en el cuádruplo 15
-    recursos: local int=1 | temporal int=1 bool=1
-    n            int      3000  parámetro
-
-TABLA DE CONSTANTES
-    8000  int      0
-    8001  int      1
-    8002  int      3
-    8003  int      4
-    8004  int      2
-    8005  int      9
-    9000  float    2.0
-    9001  float    1.5
-   10000  letrero  "total"
-   10001  letrero  "promedio"
-
-FILA DE CUÁDRUPLOS (direcciones | nombres)
-  1: (GOTO, _, _, 24)          (GOTO, _, _, 24)
-  2: (+, 3000, 3001, 5000)     (+, a, b, t1)
-  3: (=, 5000, _, 1000)        (=, t1, _, total)
-  4: (ENDFUNC, _, _, _)        (ENDFUNC, _, _, _)
-  5: (=, 8000, _, 3001)        (=, 0, _, k)
-  6: (&lt;, 3001, 3000, 7000)     (&lt;, k, veces, t1)
-  7: (GOTOF, 7000, _, 13)      (GOTOF, t1, _, 13)
-  8: (*, 4000, 9000, 6000)     (*, valor, 2.0, t2)
-  9: (=, 6000, _, 4000)        (=, t2, _, valor)
- 10: (+, 3001, 8001, 5000)     (+, k, 1, t3)
- 11: (=, 5000, _, 3001)        (=, t3, _, k)
- 12: (GOTO, _, _, 6)           (GOTO, _, _, 6)
- 13: (=, 4000, _, 2000)        (=, valor, _, promedio)
- 14: (ENDFUNC, _, _, _)        (ENDFUNC, _, _, _)
- 15: (&gt;, 3000, 8000, 7000)     (&gt;, n, 0, t1)
- 16: (GOTOF, 7000, _, 23)      (GOTOF, t1, _, 23)
- 17: (print, _, _, 3000)       (print, _, _, n)
- 18: (PRINTLN, _, _, _)        (PRINTLN, _, _, _)
- 19: (ERA, _, _, cuenta)       (ERA, _, _, cuenta)
- 20: (-, 3000, 8001, 5000)     (-, n, 1, t2)
- 21: (PARAM, 5000, _, 3000)    (PARAM, t2, _, n)
- 22: (GOSUB, cuenta, _, 15)    (GOSUB, cuenta, _, 15)
- 23: (ENDFUNC, _, _, _)        (ENDFUNC, _, _, _)
- 24: (ERA, _, _, suma)         (ERA, _, _, suma)
- 25: (PARAM, 8002, _, 3000)    (PARAM, 3, _, a)
- 26: (*, 8003, 8004, 5000)     (*, 4, 2, t1)
- 27: (PARAM, 5000, _, 3001)    (PARAM, t1, _, b)
- 28: (GOSUB, suma, _, 2)       (GOSUB, suma, _, 2)
- 29: (ERA, _, _, escala)       (ERA, _, _, escala)
- 30: (PARAM, 1000, _, 4000)    (PARAM, total, _, valor)
- 31: (PARAM, 8002, _, 3000)    (PARAM, 3, _, veces)
- 32: (GOSUB, escala, _, 5)     (GOSUB, escala, _, 5)
- 33: (ERA, _, _, escala)       (ERA, _, _, escala)
- 34: (PARAM, 9001, _, 4000)    (PARAM, 1.5, _, valor)
- 35: (-, 1000, 8005, 5001)     (-, total, 9, t2)
- 36: (PARAM, 5001, _, 3000)    (PARAM, t2, _, veces)
- 37: (GOSUB, escala, _, 5)     (GOSUB, escala, _, 5)
- 38: (ERA, _, _, cuenta)       (ERA, _, _, cuenta)
- 39: (PARAM, 8002, _, 3000)    (PARAM, 3, _, n)
- 40: (GOSUB, cuenta, _, 15)    (GOSUB, cuenta, _, 15)
- 41: (print, _, _, 10000)      (print, _, _, "total")
- 42: (print, _, _, 1000)       (print, _, _, total)
- 43: (print, _, _, 10001)      (print, _, _, "promedio")
- 44: (print, _, _, 2000)       (print, _, _, promedio)
- 45: (PRINTLN, _, _, _)        (PRINTLN, _, _, _)
- 46: (END, _, _, _)            (END, _, _, _)
-
+<pre><code>$ python main.py programas/funciones_con_tipo.bd
 SALIDA DEL PROGRAMA
-3
-2
-1
-total 11 promedio 6.0</code></pre>
-<p>Los parámetros reciben las primeras direcciones locales (<code>a</code> = 3000, <code>b</code> = 3001). En <code>escala(total, 3)</code>, el <code>PARAM</code> copia una variable global (1000) a un parámetro local float (4000). En <code>cuenta</code>, la llamada recursiva usa las mismas direcciones locales: cada llamada tendrá su propia memoria (sección 5).</p>
+factorial de 5 = 120
+en una expresion: 11
+anidadas: 9
+mitad de 7 = 3.5 y negada -3.5</code></pre>
 
-<h2>4. Memoria de ejecución</h2>
-<h3>Versión gráfica</h3>
-<pre><code>┌─────────────────────────────────────────────────────┐
-│ MEMORIA GLOBAL        int[ ]   float[ ]             │  una sola, vive todo el programa
-├─────────────────────────────────────────────────────┤
-│ MEMORIA CONSTANTE     int[ ]   float[ ]   letrero[ ]│  se llena al empezar con la
-│                                                     │  tabla de constantes; solo lectura
-├─────────────────────────────────────────────────────┤
-│ PILA DE EJECUCIÓN (registros de activación)         │
-│   ┌───────────────────────────────────────────────┐ │
-│   │ cuenta(1)  local[ ]  temporal[ ]  regreso 23  │ │ ← tope: memoria actual
-│   ├───────────────────────────────────────────────┤ │
-│   │ cuenta(2)  local[ ]  temporal[ ]  regreso 23  │ │
-│   ├───────────────────────────────────────────────┤ │
-│   │ cuenta(3)  local[ ]  temporal[ ]  regreso 41  │ │
-│   ├───────────────────────────────────────────────┤ │
-│   │ main                 temporal[ ]              │ │ ← siempre en el fondo
-│   └───────────────────────────────────────────────┘ │
-├─────────────────────────────────────────────────────┤
-│ PENDIENTES: registros creados por ERA que todavía   │
-│ no entran a la pila (PARAM escribe aquí)            │
-└─────────────────────────────────────────────────────┘
-IP: número del cuádruplo que se va a ejecutar</code></pre>
+<h2>5. Diagramas de sintaxis con puntos neurálgicos</h2>
+<p>Cada número en un círculo es un <strong>punto neurálgico</strong>: el momento en que el compilador, además de revisar la sintaxis, hace algo (dar de alta una variable, validar un tipo, generar un cuádruplo). Sus acciones están en la sección 10.</p>
+<p class="leyenda"><span><span class="pt s">S7</span> semántica (directorio y validaciones)</span><span><span class="pt">4</span> expresiones y estatutos lineales</span><span><span class="pt n">31</span> control, funciones, read y return</span></p>
+<div class="diagramas">
+<div class="rr" data-rule="PROGRAMA">'program' 'id' @S1 @17 ';' [ VARS ] { FUNCS } 'main' @28 BODY 'end' @29</div>
+<div class="rr" data-rule="VARS">'var' { { 'id' / ',' }+ ':' TYPE ';' @S2 }+</div>
+<div class="rr" data-rule="TYPE">( 'int' | 'float' )</div>
+<div class="rr" data-rule="FUNCS">( 'void' | TYPE ) 'id' @S3 '(' [ { 'id' ':' TYPE @S4 / ',' }+ ] ')' '[' [ VARS ] @23 BODY ']' ';' @24 @S10 @S5</div>
+<div class="rr" data-rule="BODY">'{' { STATEMENT } '}'</div>
+<div class="rr" data-rule="STATEMENT">( ASSIGN | CONDITION | CYCLE | F_CALL | PRINT | READ | RETURN )</div>
+<div class="rr" data-rule="ASSIGN">'id' '=' @S6 @10 @11 EXPRESIÓN ';' @12</div>
+<div class="rr" data-rule="CONDITION">'if' '(' EXPRESIÓN ')' @18 BODY [ 'else' @19 BODY ] ';' @20</div>
+<div class="rr" data-rule="CYCLE">'while' @21 '(' EXPRESIÓN ')' @18 'do' BODY ';' @22</div>
+<div class="rr" data-rule="F_CALL">LLAMADA ';'</div>
+<div class="rr" data-rule="LLAMADA">'id' '(' @S8 @25 [ { EXPRESIÓN @26 / ',' }+ ] ')' @27</div>
+<div class="rr" data-rule="PRINT">'print' '(' { ( EXPRESIÓN @13 | 'cte_string' @14 ) / ',' }+ ')' ';' @30</div>
+<div class="rr" data-rule="READ">'read' '(' 'id' ')' ';' @31</div>
+<div class="rr" data-rule="RETURN">'return' EXPRESIÓN ';' @S9 @32</div>
+<div class="rr" data-rule="EXPRESIÓN">EXP [ ( '&gt;' | '&lt;' | '!=' ) @3 EXP ] @6</div>
+<div class="rr" data-rule="EXP">{ TÉRMINO / ( '+' | '-' ) @3 }+ @5</div>
+<div class="rr" data-rule="TÉRMINO">{ FACTOR / ( '*' | '/' ) @3 }+ @4</div>
+<div class="rr" data-rule="FACTOR">( '(' @7 EXPRESIÓN ')' @8 | [ ( '+' | '-' ) ] ( 'id' @S7 @1 | CTE @2 | LLAMADA @33 ) @9 )</div>
+<div class="rr" data-rule="CTE">( 'cte_int' | 'cte_float' )</div>
+</div>
+<p>Los puntos 4, 5 y 6 se aplican cada vez que se completa un nivel de la expresión (<code>termino</code>, <code>exp</code> o <code>expresion</code>), incluso dentro de la repetición. En el parser, las repeticiones de los diagramas (<code>{ }</code>) se escriben con recursión, y lo opcional (<code>[ ]</code>) con una alternativa <code>vacio</code>.</p>
 
-<h3>Estructuras</h3>
+<h2>6. Análisis léxico (<code>lexer.py</code>)</h2>
+<p>El lexer convierte el texto en tokens: <code>x = 5;</code> → <code>ID(x) ASSIGN CTE_INT(5) SEMICOLON</code>. Con PLY solo se escriben las reglas: una variable <code>t_NOMBRE</code> con la expresión regular de un token sencillo, o una función <code>t_NOMBRE</code> cuando además hay que convertir el valor (por ejemplo, el texto <code>"5"</code> al entero 5).</p>
 <div class="tabla"><table>
-<thead><tr><th>Estructura</th><th>Archivo</th><th>Descripción</th></tr></thead>
+<thead><tr><th>Elemento</th><th>Expresión regular</th><th>Acepta</th><th>Rechaza</th></tr></thead>
 <tbody>
-<tr><td><code>MemoriaEjecucion</code></td><td><code>memoria.py</code></td><td>Un segmento de memoria: un diccionario <code>tipo → arreglo</code>. Cada arreglo tiene exactamente el tamaño que contó el compilador (sus <code>recursos</code>). Una casilla en <code>None</code> no tiene valor todavía.</td></tr>
-<tr><td><code>RegistroActivacion</code></td><td><code>memoria.py</code></td><td>La memoria de <strong>una</strong> llamada: su <code>MemoriaEjecucion</code> local, su <code>MemoriaEjecucion</code> temporal, el nombre de la función y el cuádruplo de <code>regreso</code>.</td></tr>
-<tr><td><code>memoria_global</code></td><td><code>maquina.py</code></td><td>Una <code>MemoriaEjecucion</code> del segmento global.</td></tr>
-<tr><td><code>memoria_constante</code></td><td><code>maquina.py</code></td><td>Una <code>MemoriaEjecucion</code> del segmento constante, cargada desde la tabla de constantes.</td></tr>
-<tr><td><code>pila</code></td><td><code>maquina.py</code></td><td>Pila (lista) de <code>RegistroActivacion</code>. El tope es la memoria actual. <code>main</code> es el registro del fondo: no tiene locales, pero sí temporales.</td></tr>
-<tr><td><code>pendientes</code></td><td><code>maquina.py</code></td><td>Pila de registros creados por <code>ERA</code> que esperan su <code>GOSUB</code>. Es pila porque una llamada puede empezar mientras se preparan los argumentos de otra.</td></tr>
-<tr><td><code>ip</code></td><td><code>maquina.py</code></td><td>Apuntador de instrucción: número del cuádruplo que sigue (empieza en 1).</td></tr>
-<tr><td><code>renglon</code></td><td><code>maquina.py</code></td><td>Lista con lo que lleva el <code>print</code> actual; <code>PRINTLN</code> la imprime y la vacía.</td></tr>
+<tr><td>Identificador</td><td><code>[A-Za-z_][A-Za-z0-9_]*</code></td><td><code>x</code> <code>total_2</code> <code>_aux</code></td><td><code>2x</code> <code>mi-var</code></td></tr>
+<tr><td>Constante entera</td><td><code>[0-9]+</code></td><td><code>0</code> <code>42</code></td><td><code>4a</code></td></tr>
+<tr><td>Constante flotante</td><td><code>[0-9]+\.[0-9]+</code></td><td><code>3.14</code> <code>0.5</code></td><td><code>.5</code> <code>3.</code></td></tr>
+<tr><td>Letrero</td><td><code>"[^"\n]*"</code></td><td><code>"hola"</code> <code>""</code></td><td>comillas sin cerrar</td></tr>
+<tr><td>Espacios</td><td><code>[ \t\r]</code> y saltos de línea</td><td colspan="2">No generan token; los saltos de línea se cuentan para reportar la línea de cada error.</td></tr>
 </tbody></table></div>
+<p><strong>35 tokens:</strong></p>
+<ul>
+<li><strong>14 palabras reservadas:</strong> <code>program main end var int float void print read return if else while do</code>.</li>
+<li><strong>4 de nombres y constantes:</strong> <code>ID</code>, <code>CTE_INT</code>, <code>CTE_FLOAT</code>, <code>CTE_STRING</code>.</li>
+<li><strong>8 operadores:</strong> <code>+ - * / = &gt; &lt; !=</code>.</li>
+<li><strong>9 de puntuación:</strong> <code>; , : ( ) { } [ ]</code>.</li>
+</ul>
+<p>Una palabra reservada tiene forma de identificador, así que no tiene expresión propia: <code>t_ID</code> reconoce la palabra y después la busca en el diccionario <code>palabras_reservadas</code>. Agregar una palabra nueva es agregar una línea a ese diccionario. El signo de un número no es parte de la constante: <code>-5</code> son dos tokens y el signo lo maneja la gramática (punto 9). Un carácter que no encaja en ninguna regla es un <code>ErrorLexico</code>.</p>
 
-<h3>Principales métodos de acceso</h3>
-<div class="tabla"><table>
-<thead><tr><th>Método</th><th>Qué hace</th></tr></thead>
-<tbody>
-<tr><td><code>MemoriaEjecucion._ubicar(dirección)</code></td><td>Convierte la dirección virtual en (arreglo del tipo, desplazamiento). Error si la dirección no pertenece a esa memoria.</td></tr>
-<tr><td><code>MemoriaEjecucion.leer(dirección)</code></td><td>Regresa el valor de la casilla. Error si está vacía (variable sin valor).</td></tr>
-<tr><td><code>MemoriaEjecucion.escribir(dirección, valor)</code></td><td>Guarda el valor en la casilla.</td></tr>
-<tr><td><code>MaquinaVirtual.memoria_de(dirección, registro)</code></td><td>Decide en qué memoria vive la dirección: global, constante, o la local/temporal del registro del tope (o del registro pendiente, para <code>PARAM</code>).</td></tr>
-<tr><td><code>MaquinaVirtual.leer(dirección)</code></td><td><code>memoria_de(dirección).leer(dirección)</code>.</td></tr>
-<tr><td><code>MaquinaVirtual.escribir(dirección, valor, registro)</code></td><td>Convierte el valor al tipo de la dirección (un int guardado en un float queda <code>3.0</code>) y lo escribe. Error si se intenta cambiar una constante.</td></tr>
-<tr><td><code>MaquinaVirtual.ejecutar()</code></td><td>Ciclo principal (sección 6).</td></tr>
-<tr><td><code>MaquinaVirtual.memoria_como_texto()</code></td><td>Muestra el mapa de memoria con sus valores (opción <code>--memoria</code>).</td></tr>
-</tbody></table></div>
-
-<h2>5. Cómo las direcciones virtuales indexan la memoria</h2>
-<p>La dirección virtual ya contiene el <strong>segmento</strong> y el <strong>tipo</strong> del dato (cada combinación tiene un rango de 1000). Por eso la máquina no necesita buscar nombres ni guardar tipos: con una comparación de rangos y una resta llega a la casilla.</p>
-<div class="tabla"><table>
-<thead><tr><th>Segmento</th><th>int</th><th>float</th><th>bool</th><th>letrero</th></tr></thead>
-<tbody>
-<tr><td>Global</td><td>1000 – 1999</td><td>2000 – 2999</td><td></td><td></td></tr>
-<tr><td>Local</td><td>3000 – 3999</td><td>4000 – 4999</td><td></td><td></td></tr>
-<tr><td>Temporal</td><td>5000 – 5999</td><td>6000 – 6999</td><td>7000 – 7999</td><td></td></tr>
-<tr><td>Constante</td><td>8000 – 8999</td><td>9000 – 9999</td><td></td><td>10000 – 10999</td></tr>
-</tbody></table></div>
-<p>Ejemplo con la dirección <strong>3001</strong>:</p>
-<ol>
-<li><code>segmento_y_tipo(3001)</code> → está en 3000–3999: segmento <strong>local</strong>, tipo <strong>int</strong>. Es la misma función que usa el compilador (<code>semantica/direcciones.py</code>).</li>
-<li><code>memoria_de(3001)</code> → local, así que es la memoria local del registro que está en el tope de la pila.</li>
-<li>Desplazamiento = 3001 − base(local, int) = 3001 − 3000 = <strong>1</strong>.</li>
-<li>El valor está en <code>registro_actual.local.casillas["int"][1]</code>.</li>
-</ol>
-<div class="tabla"><table>
-<thead><tr><th>Dirección</th><th>Segmento y tipo</th><th>Memoria</th><th>Casilla</th></tr></thead>
-<tbody>
-<tr><td>1000</td><td>global int</td><td>global</td><td><code>int[0]</code></td></tr>
-<tr><td>2001</td><td>global float</td><td>global</td><td><code>float[1]</code></td></tr>
-<tr><td>4000</td><td>local float</td><td>la del registro actual</td><td><code>float[0]</code></td></tr>
-<tr><td>7000</td><td>temporal bool</td><td>la del registro actual</td><td><code>bool[0]</code></td></tr>
-<tr><td>8003</td><td>constante int</td><td>constante</td><td><code>int[3]</code></td></tr>
-</tbody></table></div>
-<p><strong>Tamaño de cada arreglo.</strong> Como el compilador reparte las direcciones de cada segmento en orden desde la base, el desplazamiento más grande es exactamente el número de direcciones que usó. Ese número quedó guardado en los <code>recursos</code> de cada función, así que <code>ERA</code> crea arreglos del tamaño exacto, sin casillas de más.</p>
-<p><strong>Recursión.</strong> Todas las llamadas a <code>cuenta</code> usan la dirección 3000 para <code>n</code>. No se pisan porque cada llamada tiene su propio <code>RegistroActivacion</code>: la misma dirección se resuelve en el arreglo del registro que está en el tope.</p>
-<pre><code>$ python main.py programas/funciones.bd --memoria   (memoria al terminar)
-SALIDA DEL PROGRAMA
-3
-2
-1
-total 11 promedio 6.0
-
-MEMORIA AL TERMINAR
-  GLOBAL
-        1000  11
-        2000  6.0
-  CONSTANTE
-        8000  0
-        8001  1
-        8002  3
-        8003  4
-        8004  2
-        8005  9
-        9000  2.0
-        9001  1.5
-       10000  total
-       10001  promedio
-  PILA DE EJECUCIÓN (1 registro, el tope arriba)
-      main - temporal
-            5000  8
-            5001  2</code></pre>
-
-<h2>6. Algoritmo de la máquina virtual</h2>
-<p>Al empezar, la máquina carga la tabla de constantes en la memoria constante, crea la memoria global con los recursos del programa, mete el registro de <code>main</code> a la pila y pone <code>IP = 1</code>. Después repite: lee el cuádruplo número IP, lo ejecuta y, si no fue un salto, pasa al siguiente, hasta <code>END</code>.</p>
-<div class="tabla"><table>
-<thead><tr><th>Código de operación</th><th>Acción</th></tr></thead>
-<tbody>
-<tr><td><code>+ - *</code></td><td><code>res = leer(izq) op leer(der)</code></td></tr>
-<tr><td><code>/</code></td><td>Error si el divisor es 0. Entre dos int trunca hacia el cero, como C: <code>-7 / 2 = -3</code>.</td></tr>
-<tr><td><code>&gt; &lt; !=</code></td><td><code>res = leer(izq) op leer(der)</code> (bool)</td></tr>
-<tr><td><code>=</code></td><td><code>escribir(res, leer(izq))</code>, convertido al tipo del destino</td></tr>
-<tr><td><code>neg</code></td><td><code>res = -leer(izq)</code></td></tr>
-<tr><td><code>print</code></td><td>Agrega el valor al renglón actual</td></tr>
-<tr><td><code>PRINTLN</code></td><td>Imprime el renglón (valores separados por espacio) y lo vacía</td></tr>
-<tr><td><code>GOTO</code></td><td><code>IP = res</code></td></tr>
-<tr><td><code>GOTOF</code></td><td>Si <code>leer(izq)</code> es falso, <code>IP = res</code>; si no, sigue</td></tr>
-<tr><td><code>ERA</code></td><td>Crea un <code>RegistroActivacion</code> con los recursos de la función y lo mete a pendientes</td></tr>
-<tr><td><code>PARAM</code></td><td>Lee el argumento en la memoria actual y lo escribe en el registro pendiente</td></tr>
-<tr><td><code>GOSUB</code></td><td>Error si hay más de 1000 llamadas abiertas. Guarda <code>regreso = IP + 1</code>, pasa el registro pendiente a la pila e <code>IP = inicio</code></td></tr>
-<tr><td><code>ENDFUNC</code></td><td>Saca el registro del tope e <code>IP = regreso</code></td></tr>
-<tr><td><code>END</code></td><td>Termina</td></tr>
-</tbody></table></div>
-<p>Errores de ejecución: división entre cero, variable usada sin valor y recursión sin salida. Cada uno indica el cuádruplo donde ocurrió.</p>
-<pre><code>$ python main.py programas/ejecucion_division_cero.bd
-SALIDA DEL PROGRAMA
-programas/ejecucion_division_cero.bd: Error de ejecución: división entre cero, en el cuádruplo 3 (/, 10, a, t1)
-
-$ python main.py programas/ejecucion_variable_sin_valor.bd
-SALIDA DEL PROGRAMA
-programas/ejecucion_variable_sin_valor.bd: Error de ejecución: la dirección 1000 se usó sin tener valor, en el cuádruplo 2 (+, a, 1, t1)</code></pre>
-
-<h2>7. Gramática (última versión)</h2>
-<p>Las producciones que registró PLY, en BNF. Las reglas como <code>inicio_while : WHILE</code> existen para colocar un punto neurálgico justo al leer esa palabra.</p>
+<h2>7. Análisis sintáctico (<code>parser.py</code>)</h2>
+<p>PLY lee las reglas de los docstrings de las funciones <code>p_*</code> y construye un parser <strong>LALR(1)</strong> sin conflictos. Una función puede tener varias alternativas de una regla, y <code>p[1]</code>, <code>p[2]</code>… son las piezas de la regla en orden:</p>
+<pre><code>def p_estatuto_read(p):
+    'estatuto_read : READ LPAREN ID RPAREN SEMICOLON'
+    #                 p[1]  p[2]  p[3]  p[4]    p[5]
+    variable = directorio.buscar_variable(p[3], p.lineno(3))   # ← punto neurálgico 31
+    generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
+    generador.generar_read()</code></pre>
+<p><strong>Cómo se colocan los puntos neurálgicos.</strong> El código de una función <code>p_*</code> corre cuando su regla se completa. Si algo tiene que pasar justo al leer una palabra, esa palabra va en su propia regla pequeña. Por ejemplo, <code>while</code> necesita recordar dónde empieza la condición antes de leerla:</p>
+<pre><code>estatuto_while  : condicion_while DO body SEMICOLON       ← punto 22, al terminar
+condicion_while : inicio_while LPAREN expresion RPAREN    ← punto 18 (GOTOF)
+inicio_while    : WHILE                                   ← punto 21, al leer while</code></pre>
+<p><strong>Precedencia.</strong> Hay un nivel de regla por nivel de precedencia (<code>expresion</code> → relacionales, <code>exp</code> → <code>+ -</code>, <code>termino</code> → <code>* /</code>, <code>factor</code>), con recursión izquierda (<code>exp : exp operador_suma termino</code>), así <code>a - b - c</code> se agrupa como <code>(a - b) - c</code>.</p>
+<p>La gramática completa, tal como la registró PLY (se extrae del parser al construir este documento):</p>
 <pre><code>programa ::= inicio_programa SEMICOLON vars funciones inicio_main body END
 
 inicio_programa ::= PROGRAM ID
@@ -459,6 +330,7 @@ funciones ::= funcion funciones
 funcion ::= nombre_funcion LPAREN parametros RPAREN variables_funcion body RBRACKET SEMICOLON
 
 nombre_funcion ::= VOID ID
+                 | tipo ID
 
 variables_funcion ::= LBRACKET vars
 
@@ -479,7 +351,13 @@ estatuto ::= asignacion
            | estatuto_if
            | estatuto_while
            | llamada
+           | estatuto_read
+           | estatuto_return
            | estatuto_print
+
+estatuto_read ::= READ LPAREN ID RPAREN SEMICOLON
+
+estatuto_return ::= RETURN expresion SEMICOLON
 
 asignacion ::= destino_asignacion expresion SEMICOLON
 
@@ -500,7 +378,9 @@ condicion_while ::= inicio_while LPAREN expresion RPAREN
 
 inicio_while ::= WHILE
 
-llamada ::= inicio_llamada argumentos RPAREN SEMICOLON
+llamada ::= llamada_funcion SEMICOLON
+
+llamada_funcion ::= inicio_llamada argumentos RPAREN
 
 argumentos ::= lista_argumentos
              | vacio
@@ -547,78 +427,435 @@ factor ::= operando
 abre_parentesis ::= LPAREN
 
 operando ::= ID
+           | llamada_funcion
            | CTE_INT
            | CTE_FLOAT
 
 vacio ::= ε</code></pre>
 
-<h2>8. Diagramas con puntos neurálgicos</h2>
-<p class="leyenda"><span><span class="pt n">30</span> punto nuevo de esta entrega (y de control/funciones: 17 a 29)</span><span><span class="pt">4</span> expresiones y estatutos lineales</span><span><span class="pt s">S7</span> semántica de variables</span></p>
-<div class="diagramas">
-<div class="rr" data-rule="PROGRAMA">'program' 'id' @S1 @17 ';' [ VARS ] { FUNCS } 'main' @28 BODY 'end' @29</div>
-<div class="rr" data-rule="VARS">'var' { { 'id' / ',' }+ ':' TYPE ';' @S2 }+</div>
-<div class="rr" data-rule="FUNCS">'void' 'id' @S3 '(' [ { 'id' ':' TYPE @S4 / ',' }+ ] ')' '[' [ VARS ] @23 BODY ']' ';' @24 @S5</div>
-<div class="rr" data-rule="BODY">'{' { STATEMENT } '}'</div>
-<div class="rr" data-rule="STATEMENT">( ASSIGN | CONDITION | CYCLE | F_CALL | PRINT )</div>
-<div class="rr" data-rule="ASSIGN">'id' '=' @S6 @10 @11 EXPRESIÓN ';' @12</div>
-<div class="rr" data-rule="CONDITION">'if' '(' EXPRESIÓN ')' @18 BODY [ 'else' @19 BODY ] ';' @20</div>
-<div class="rr" data-rule="CYCLE">'while' @21 '(' EXPRESIÓN ')' @18 'do' BODY ';' @22</div>
-<div class="rr" data-rule="F_CALL">'id' '(' @S8 @25 [ { EXPRESIÓN @26 / ',' }+ ] ')' ';' @27</div>
-<div class="rr" data-rule="PRINT">'print' '(' { ( EXPRESIÓN @13 | 'cte_string' @14 ) / ',' }+ ')' ';' @30</div>
-<div class="rr" data-rule="EXPRESIÓN">EXP [ ( '&gt;' | '&lt;' | '!=' ) @3 EXP ] @6</div>
-<div class="rr" data-rule="EXP">{ TÉRMINO / ( '+' | '-' ) @3 }+ @5</div>
-<div class="rr" data-rule="TÉRMINO">{ FACTOR / ( '*' | '/' ) @3 }+ @4</div>
-<div class="rr" data-rule="FACTOR">( '(' @7 EXPRESIÓN ')' @8 | [ ( '+' | '-' ) ] ( 'id' @S7 @1 | CTE @2 ) @9 )</div>
-</div>
-<p>Los puntos 4, 5 y 6 se aplican cada vez que se completa un nivel de la expresión (<code>termino</code>, <code>exp</code> o <code>expresion</code>), incluso dentro de la repetición.</p>
+<h2>8. Análisis semántico</h2>
+<h3>Cubo semántico (<code>cubo_semantico.py</code>)</h3>
+<p>Responde: si se aplica un operador a dos operandos de estos tipos, ¿de qué tipo es el resultado, o es error? Es un diccionario de tres niveles, <code>CUBO[operador][tipo_izquierdo][tipo_derecho]</code>: la consulta cuesta tres búsquedas en tablas hash y el código se lee igual que la tabla.</p>
+<div class="tabla"><table>
+<thead><tr><th>Izquierdo</th><th>Derecho</th><th><code>+ - * /</code></th><th><code>&gt; &lt; !=</code></th><th><code>=</code> (destino = valor)</th></tr></thead>
+<tbody>
+<tr><td>int</td><td>int</td><td>int</td><td>bool</td><td>int</td></tr>
+<tr><td>int</td><td>float</td><td>float</td><td>bool</td><td class="err">error</td></tr>
+<tr><td>float</td><td>int</td><td>float</td><td>bool</td><td>float</td></tr>
+<tr><td>float</td><td>float</td><td>float</td><td>bool</td><td>float</td></tr>
+<tr><td>bool</td><td>cualquiera</td><td class="err">error</td><td class="err">error</td><td class="err">error</td></tr>
+</tbody></table></div>
+<ul>
+<li>Si participa un <code>float</code>, el resultado es <code>float</code>. <code>int / int</code> da <code>int</code> (división entera, como en C).</li>
+<li>A un <code>float</code> se le puede asignar un <code>int</code>; a un <code>int</code> no se le puede asignar un <code>float</code>, para no perder decimales sin avisar. La misma regla del <code>=</code> se usa para pasar argumentos y para <code>return</code>.</li>
+</ul>
 
-<h3>Acción de cada punto</h3>
+<h3>Directorio de funciones y tablas de variables (<code>directorio.py</code>, <code>tablas.py</code>)</h3>
+<pre><code>DirectorioFunciones
+  └── funciones : dict  nombre → Funcion        (el programa es la primera entrada: alcance global)
+        Funcion
+          ├── nombre, tipo                 "programa", "void", "int" o "float"
+          ├── parametros                   lista de tipos, en orden (la firma)
+          ├── direcciones_parametros       lista de direcciones, en orden
+          ├── direccion_retorno            dirección global del valor de regreso (int y float)
+          ├── inicio                       cuádruplo donde empieza (para GOSUB)
+          ├── recursos                     cuántas direcciones de cada tipo usa (para ERA)
+          └── variables : TablaVariables
+                └── dict  nombre → Variable(nombre, tipo, es_parametro, direccion)</code></pre>
+<p>Se usan diccionarios porque lo que más se hace es <strong>buscar por nombre</strong> (costo constante). Los parámetros además van en listas porque ahí importa el orden. Una variable se busca primero en la función actual y luego en las globales, así una local puede llamarse igual que una global y la tapa.</p>
+
+<h3>Validaciones</h3>
+<div class="tabla"><table>
+<thead><tr><th>Validación</th><th>Dónde</th></tr></thead>
+<tbody>
+<tr><td>Variable repetida en el mismo alcance; función repetida o con el nombre del programa; parámetro repetido</td><td>S2, S3, S4</td></tr>
+<tr><td>Variable o función no declarada</td><td>S6, S7, S8, 31</td></tr>
+<tr><td>Tipos incompatibles en una operación o asignación</td><td>4, 5, 6, 12 (cubo)</td></tr>
+<tr><td>Condición de <code>if</code>/<code>while</code> que no es <code>bool</code></td><td>18</td></tr>
+<tr><td>Número o tipo de argumentos incorrecto</td><td>26, 27</td></tr>
+<tr><td><code>return</code> en <code>main</code> o en una función <code>void</code>; valor de <code>return</code> de otro tipo</td><td>S9</td></tr>
+<tr><td>Función <code>int</code>/<code>float</code> sin ningún <code>return</code></td><td>S10</td></tr>
+<tr><td>Función <code>void</code> usada dentro de una expresión</td><td>33</td></tr>
+</tbody></table></div>
+
+<h2>9. Direcciones virtuales (<code>direcciones.py</code>)</h2>
+<p>Cada variable, constante y temporal recibe un número que dice a la vez su <strong>segmento</strong> y su <strong>tipo</strong>. Los cuádruplos se escriben con estas direcciones, no con nombres.</p>
+<div class="tabla"><table>
+<thead><tr><th>Segmento</th><th>int</th><th>float</th><th>bool</th><th>letrero</th><th>Qué guarda</th></tr></thead>
+<tbody>
+<tr><td>Global</td><td>1000 – 1999</td><td>2000 – 2999</td><td></td><td></td><td>El <code>var</code> del programa y el valor de regreso de las funciones con tipo</td></tr>
+<tr><td>Local</td><td>3000 – 3999</td><td>4000 – 4999</td><td></td><td></td><td>Parámetros y variables de una función; empiezan de cero en cada función</td></tr>
+<tr><td>Temporal</td><td>5000 – 5999</td><td>6000 – 6999</td><td>7000 – 7999</td><td></td><td>Resultados intermedios; empiezan de cero en cada función y en main</td></tr>
+<tr><td>Constante</td><td>8000 – 8999</td><td>9000 – 9999</td><td></td><td>10000 – 10999</td><td>Un valor distinto = una dirección, que se reutiliza</td></tr>
+</tbody></table></div>
+<p>Cada segmento tiene un contador por tipo (<code>Segmento.asignar</code>): la siguiente dirección libre es base + cuántas se han usado. Al terminar una función, esos contadores son sus <code>recursos</code>. <code>segmento_y_tipo(dirección)</code> hace el camino inverso, y la usan tanto el compilador como la máquina virtual.</p>
+
+<h2>10. Generación de código (<code>generador.py</code>)</h2>
+<h3>Pilas y fila</h3>
+<div class="tabla"><table>
+<thead><tr><th>Estructura</th><th>Guarda</th></tr></thead>
+<tbody>
+<tr><td>PilaO (<code>pila_operandos</code>) y PTipos (<code>pila_tipos</code>)</td><td>Direcciones de los operandos y su tipo; van a la par.</td></tr>
+<tr><td>POper (<code>pila_operadores</code>)</td><td>Operadores que esperan sus operandos, y fondos falsos <code>(</code>.</td></tr>
+<tr><td>PSaltos (<code>pila_saltos</code>)</td><td>Números de cuádruplos con un destino pendiente de rellenar.</td></tr>
+<tr><td><code>pila_llamadas</code></td><td>La función que se está llamando y cuántos argumentos lleva (una llamada puede ir dentro de los argumentos de otra).</td></tr>
+<tr><td>Fila de cuádruplos (<code>fila</code>)</td><td>Los cuádruplos en orden; se numeran desde 1.</td></tr>
+</tbody></table></div>
+<p><strong>Algoritmo de expresiones.</strong> Cada operando entra a PilaO y cada operador a POper. Al completarse un nivel (<code>termino</code>, <code>exp</code>, <code>expresion</code>), si el operador del tope es de ese nivel, se sacan el operador y sus dos operandos, el cubo da el tipo del resultado (o error), se pide un temporal de ese tipo, se genera <code>(op, izq, der, temporal)</code> y el temporal entra a PilaO. Ejemplo: <code>a = b + c * 2;</code> → <code>(*, c, 2, t1)</code>, <code>(+, b, t1, t2)</code>, <code>(=, t2, _, a)</code>.</p>
+
+<h3>Códigos de operación</h3>
+<div class="tabla"><table>
+<thead><tr><th>Cuádruplo</th><th>Significado</th></tr></thead>
+<tbody>
+<tr><td><code>(+ - * /, izq, der, res)</code></td><td>Aritméticos</td></tr>
+<tr><td><code>(&gt; &lt; !=, izq, der, res)</code></td><td>Relacionales; <code>res</code> es bool</td></tr>
+<tr><td><code>(=, valor, _, destino)</code></td><td>Asignación</td></tr>
+<tr><td><code>(neg, x, _, res)</code></td><td>Menos unario de una variable (en una constante solo se cambia el signo)</td></tr>
+<tr><td><code>(print, _, _, valor)</code> y <code>(PRINTLN, _, _, _)</code></td><td>Agrega un valor al renglón; imprime el renglón</td></tr>
+<tr><td><code>(READ, _, _, variable)</code></td><td>Lee un valor del usuario y lo guarda</td></tr>
+<tr><td><code>(GOTO, _, _, destino)</code> y <code>(GOTOF, condición, _, destino)</code></td><td>Salto, y salto si la condición es falsa</td></tr>
+<tr><td><code>(ERA, _, _, función)</code></td><td>Reserva la memoria de la función</td></tr>
+<tr><td><code>(PARAM, argumento, _, parámetro)</code></td><td>Copia un argumento a su parámetro</td></tr>
+<tr><td><code>(GOSUB, función, _, inicio)</code></td><td>Entra a la función</td></tr>
+<tr><td><code>(RETURN, valor, _, buzón)</code></td><td>Deja el valor en la dirección global de regreso y sale</td></tr>
+<tr><td><code>(ENDFUNC, _, _, _)</code> y <code>(END, _, _, _)</code></td><td>Fin de función; fin del programa</td></tr>
+</tbody></table></div>
+
+<h3>Acción de cada punto neurálgico</h3>
 <div class="tabla"><table>
 <thead><tr><th>Punto</th><th>Acción</th><th>En <code>parser.py</code></th></tr></thead>
 <tbody>
-<tr><td><span class="pt s">S1</span> <span class="pt n">17</span></td><td>Crea el alcance global. Genera <code>(GOTO, _, _, ???)</code> y mete su número a PSaltos.</td><td><code>p_inicio_programa</code> (<code>PROGRAM ID</code>)</td></tr>
-<tr><td><span class="pt s">S2</span></td><td>Da de alta las variables de la lista (error si están repetidas) con su dirección global o local.</td><td><code>p_declaracion</code></td></tr>
-<tr><td><span class="pt s">S3</span></td><td>Crea la entrada de la función (error si ya existe) y la vuelve el alcance actual. Reinicia locales y temporales.</td><td><code>p_nombre_funcion</code> (<code>VOID ID</code>)</td></tr>
+<tr><td><span class="pt s">S1</span> <span class="pt n">17</span></td><td>Crea el alcance global. Genera <code>(GOTO, _, _, ???)</code> hacia main y lo mete a PSaltos.</td><td><code>p_inicio_programa</code></td></tr>
+<tr><td><span class="pt s">S2</span></td><td>Da de alta las variables de la lista con su dirección global o local (error si están repetidas).</td><td><code>p_declaracion</code></td></tr>
+<tr><td><span class="pt s">S3</span></td><td>Crea la función con su tipo (error si ya existe) y la vuelve el alcance actual. Si es <code>int</code>/<code>float</code>, le aparta su dirección global de regreso. Reinicia locales y temporales.</td><td><code>p_nombre_funcion</code></td></tr>
 <tr><td><span class="pt s">S4</span></td><td>Agrega el parámetro como variable local y anota su tipo y dirección en la firma.</td><td><code>p_parametro</code></td></tr>
-<tr><td><span class="pt n">23</span></td><td>Guarda en el directorio el número del siguiente cuádruplo: el inicio de la función.</td><td><code>p_variables_funcion</code> (<code>LBRACKET vars</code>)</td></tr>
-<tr><td><span class="pt n">24</span> <span class="pt s">S5</span></td><td>Genera <code>ENDFUNC</code>, guarda los recursos de la función y regresa al alcance global.</td><td><code>p_funcion</code></td></tr>
-<tr><td><span class="pt n">28</span></td><td>Rellena el GOTO del cuádruplo 1 con el inicio de main. Reinicia los temporales.</td><td><code>p_inicio_main</code> (<code>MAIN</code>)</td></tr>
+<tr><td><span class="pt n">23</span></td><td>Guarda el número del siguiente cuádruplo: el inicio de la función.</td><td><code>p_variables_funcion</code></td></tr>
+<tr><td><span class="pt n">24</span> <span class="pt s">S10</span> <span class="pt s">S5</span></td><td>Genera <code>ENDFUNC</code>. Si la función es <code>int</code>/<code>float</code>, debe tener al menos un <code>return</code>. Guarda los recursos y regresa al alcance global.</td><td><code>p_funcion</code></td></tr>
+<tr><td><span class="pt n">28</span></td><td>Rellena el GOTO del cuádruplo 1 con el inicio de main.</td><td><code>p_inicio_main</code></td></tr>
 <tr><td><span class="pt n">29</span></td><td>Genera <code>END</code> y guarda los recursos globales.</td><td><code>p_programa</code></td></tr>
-<tr><td><span class="pt s">S6</span> <span class="pt">10</span> <span class="pt">11</span></td><td>La variable destino debe existir. Mete su dirección a PilaO, su tipo a PTipos y el <code>=</code> a POper.</td><td><code>p_destino_asignacion</code> (<code>ID ASSIGN</code>)</td></tr>
+<tr><td><span class="pt s">S6</span> <span class="pt">10</span> <span class="pt">11</span></td><td>La variable destino debe existir. Va a PilaO y el <code>=</code> a POper.</td><td><code>p_destino_asignacion</code></td></tr>
 <tr><td><span class="pt">12</span></td><td>Valida con el cubo y genera <code>(=, valor, _, destino)</code>.</td><td><code>p_asignacion</code></td></tr>
 <tr><td><span class="pt n">18</span></td><td>La condición debe ser <code>bool</code>. Genera <code>(GOTOF, condición, _, ???)</code> y lo mete a PSaltos.</td><td><code>p_condicion_if</code>, <code>p_condicion_while</code></td></tr>
-<tr><td><span class="pt n">19</span></td><td>Genera <code>(GOTO, _, _, ???)</code>, rellena el GOTOF con el inicio del else y mete el GOTO a PSaltos.</td><td><code>p_inicio_else</code> (<code>ELSE</code>)</td></tr>
+<tr><td><span class="pt n">19</span></td><td>Genera <code>(GOTO, _, _, ???)</code>, rellena el GOTOF con el inicio del else y mete el GOTO a PSaltos.</td><td><code>p_inicio_else</code></td></tr>
 <tr><td><span class="pt n">20</span></td><td>Rellena el salto pendiente con el siguiente cuádruplo.</td><td><code>p_estatuto_if</code></td></tr>
-<tr><td><span class="pt n">21</span></td><td>Mete a PSaltos el número del siguiente cuádruplo (inicio de la condición).</td><td><code>p_inicio_while</code> (<code>WHILE</code>)</td></tr>
+<tr><td><span class="pt n">21</span></td><td>Mete a PSaltos el número del siguiente cuádruplo (inicio de la condición).</td><td><code>p_inicio_while</code></td></tr>
 <tr><td><span class="pt n">22</span></td><td>Genera <code>(GOTO, _, _, inicio)</code> y rellena el GOTOF con el siguiente cuádruplo.</td><td><code>p_estatuto_while</code></td></tr>
-<tr><td><span class="pt s">S8</span> <span class="pt n">25</span></td><td>La función debe existir. Genera <code>(ERA, _, _, f)</code> y abre el contador de argumentos.</td><td><code>p_inicio_llamada</code> (<code>ID LPAREN</code>)</td></tr>
+<tr><td><span class="pt s">S8</span> <span class="pt n">25</span></td><td>La función debe existir. Genera <code>(ERA, _, _, f)</code>, abre el contador de argumentos y mete un fondo falso a POper.</td><td><code>p_inicio_llamada</code></td></tr>
 <tr><td><span class="pt n">26</span></td><td>Valida el tipo del argumento k contra el parámetro k y genera <code>(PARAM, argumento, _, parámetro k)</code>.</td><td><code>p_argumento</code></td></tr>
-<tr><td><span class="pt n">27</span></td><td>Valida el número de argumentos y genera <code>(GOSUB, f, _, inicio de f)</code>.</td><td><code>p_llamada</code></td></tr>
+<tr><td><span class="pt n">27</span></td><td>Valida el número de argumentos, quita el fondo falso y genera <code>(GOSUB, f, _, inicio)</code>.</td><td><code>p_llamada_funcion</code></td></tr>
+<tr><td><span class="pt s">S9</span> <span class="pt n">32</span></td><td><code>return</code> solo dentro de una función <code>int</code>/<code>float</code> y con un valor asignable a su tipo. Genera <code>(RETURN, valor, _, buzón)</code>.</td><td><code>p_estatuto_return</code></td></tr>
+<tr><td><span class="pt n">33</span></td><td>La función debe ser <code>int</code>/<code>float</code>. Genera <code>(=, buzón, _, temporal)</code> y mete el temporal a PilaO.</td><td><code>p_operando_llamada</code></td></tr>
 <tr><td><span class="pt">13</span></td><td>Genera <code>(print, _, _, resultado)</code>.</td><td><code>p_elemento_print</code></td></tr>
 <tr><td><span class="pt">14</span></td><td>Busca o crea la dirección del letrero y genera <code>(print, _, _, dirección)</code>.</td><td><code>p_elemento_print_letrero</code></td></tr>
 <tr><td><span class="pt n">30</span></td><td>Genera <code>(PRINTLN, _, _, _)</code>: fin del renglón.</td><td><code>p_estatuto_print</code></td></tr>
-<tr><td><span class="pt s">S7</span> <span class="pt">1</span></td><td>La variable debe existir (local, luego global). Mete su dirección a PilaO y su tipo a PTipos.</td><td><code>p_operando_id</code></td></tr>
+<tr><td><span class="pt n">31</span></td><td>La variable debe existir. Va a PilaO y se genera <code>(READ, _, _, variable)</code>.</td><td><code>p_estatuto_read</code></td></tr>
+<tr><td><span class="pt s">S7</span> <span class="pt">1</span></td><td>La variable debe existir (local, luego global). Va a PilaO y su tipo a PTipos.</td><td><code>p_operando_id</code></td></tr>
 <tr><td><span class="pt">2</span></td><td>Busca o crea la dirección de la constante y la mete a PilaO.</td><td><code>p_operando_constante</code></td></tr>
 <tr><td><span class="pt">3</span></td><td>Mete el operador a POper.</td><td><code>p_operador</code></td></tr>
-<tr><td><span class="pt">4</span> <span class="pt">5</span> <span class="pt">6</span></td><td>Si el tope de POper es <code>* /</code>, <code>+ -</code> o relacional, valida con el cubo, pide un temporal del tipo resultante y genera el cuádruplo.</td><td><code>p_termino</code>, <code>p_exp</code>, <code>p_expresion</code></td></tr>
+<tr><td><span class="pt">4</span> <span class="pt">5</span> <span class="pt">6</span></td><td>Si el tope de POper es de ese nivel, valida con el cubo, pide un temporal y genera el cuádruplo.</td><td><code>p_termino</code>, <code>p_exp</code>, <code>p_expresion</code></td></tr>
 <tr><td><span class="pt">7</span> <span class="pt">8</span></td><td>Mete y quita el fondo falso del paréntesis.</td><td><code>p_abre_parentesis</code>, <code>p_factor_parentesis</code></td></tr>
 <tr><td><span class="pt">9</span></td><td>Menos unario: a una constante le cambia el signo; a una variable le genera <code>(neg, x, _, temporal)</code>.</td><td><code>p_factor</code></td></tr>
 </tbody></table></div>
 
-<h2>9. Test cases</h2>
+<h3>Funciones: declaración, llamada y valor de regreso</h3>
+<div class="tabla"><table>
+<thead><tr><th>Momento</th><th>Cuádruplo</th><th>Qué guarda o valida el compilador</th></tr></thead>
+<tbody>
+<tr><td>Inicio del programa</td><td><code>(GOTO, _, _, inicio de main)</code></td><td>El código de las funciones va antes de main.</td></tr>
+<tr><td>Declaración con tipo</td><td>—</td><td><code>direccion_retorno</code> = dirección global de su tipo.</td></tr>
+<tr><td>Inicio del cuerpo</td><td>—</td><td><code>inicio</code> = número del primer cuádruplo.</td></tr>
+<tr><td><code>return expresión;</code></td><td><code>(RETURN, valor, _, buzón)</code></td><td>Que el tipo del valor se pueda asignar al de la función.</td></tr>
+<tr><td>Fin de la declaración</td><td><code>(ENDFUNC, _, _, _)</code></td><td><code>recursos</code> = direcciones locales y temporales de cada tipo.</td></tr>
+<tr><td>Llamada: nombre</td><td><code>(ERA, _, _, función)</code></td><td>Que exista; se mete un fondo falso a POper.</td></tr>
+<tr><td>Llamada: cada argumento</td><td><code>(PARAM, argumento, _, parámetro)</code></td><td>El tipo, con la regla del <code>=</code>.</td></tr>
+<tr><td>Llamada: fin</td><td><code>(GOSUB, función, _, inicio)</code></td><td>El número de argumentos; se quita el fondo falso.</td></tr>
+<tr><td>Llamada dentro de una expresión</td><td><code>(=, buzón, _, temporal)</code></td><td>Que no sea <code>void</code>; el temporal entra a PilaO.</td></tr>
+</tbody></table></div>
+<p><strong>Por qué el valor de regreso va en una dirección global.</strong> Cuando se lee, el registro de la función ya no existe, así que el valor no puede quedarse en su memoria local. Se copia a un temporal <strong>justo después</strong> del <code>GOSUB</code> porque otra llamada a la misma función (recursión) usaría la misma dirección global. Esa dirección no está en la tabla de variables, así que no se puede usar por nombre.</p>
+<p><strong>Por qué la llamada mete un fondo falso.</strong> En <code>1 + suma(2, 3) * 2</code>, el <code>+</code> espera en POper mientras se evalúan los argumentos. Sin el fondo falso, al completarse el argumento <code>2</code> se sumaría con el <code>1</code> de afuera.</p>
+<pre><code>$ python main.py programas/funciones_con_tipo.bd --tablas --cuadruplos
+DIRECTORIO DE FUNCIONES Y TABLAS DE VARIABLES (con direcciones)
+[global] programa 'con_tipo'
+    recursos: global int=4 float=2 | temporal int=7 float=3 | constante int=5 letrero=6
+    n            int      1000  variable
+    r            int      1001  variable
+    x            float    2000  variable
+[función] int factorial(int)  inicia en el cuádruplo 2
+    regresa su valor en la global 1002
+    recursos: local int=1 | temporal int=3 bool=1
+    k            int      3000  parámetro
+[función] int suma(int, int)  inicia en el cuádruplo 13
+    regresa su valor en la global 1003
+    recursos: local int=2 | temporal int=1
+    a            int      3000  parámetro
+    b            int      3001  parámetro
+[función] float mitad(float)  inicia en el cuádruplo 16
+    regresa su valor en la global 2001
+    recursos: local float=1 | temporal float=1
+    v            float    4000  parámetro
+
+TABLA DE CONSTANTES
+    8000  int      2
+    8001  int      1
+    8002  int      5
+    8003  int      3
+    8004  int      7
+   10000  letrero  "factorial de"
+   10001  letrero  "="
+   10002  letrero  "en una expresion:"
+   10003  letrero  "anidadas:"
+   10004  letrero  "mitad de 7 ="
+   10005  letrero  "y negada"
+
+FILA DE CUÁDRUPLOS (direcciones | nombres)
+  1: (GOTO, _, _, 19)            (GOTO, _, _, 19)
+  2: (&lt;, 3000, 8000, 7000)       (&lt;, k, 2, t1)
+  3: (GOTOF, 7000, _, 5)         (GOTOF, t1, _, 5)
+  4: (RETURN, 8001, _, 1002)     (RETURN, 1, _, factorial)
+  5: (ERA, _, _, factorial)      (ERA, _, _, factorial)
+  6: (-, 3000, 8001, 5000)       (-, k, 1, t2)
+  7: (PARAM, 5000, _, 3000)      (PARAM, t2, _, k)
+  8: (GOSUB, factorial, _, 2)    (GOSUB, factorial, _, 2)
+  9: (=, 1002, _, 5001)          (=, factorial, _, t3)
+ 10: (*, 3000, 5001, 5002)       (*, k, t3, t4)
+ 11: (RETURN, 5002, _, 1002)     (RETURN, t4, _, factorial)
+ 12: (ENDFUNC, _, _, _)          (ENDFUNC, _, _, _)
+ 13: (+, 3000, 3001, 5000)       (+, a, b, t1)
+ 14: (RETURN, 5000, _, 1003)     (RETURN, t1, _, suma)
+ 15: (ENDFUNC, _, _, _)          (ENDFUNC, _, _, _)
+ 16: (/, 4000, 8000, 6000)       (/, v, 2, t1)
+ 17: (RETURN, 6000, _, 2001)     (RETURN, t1, _, mitad)
+ 18: (ENDFUNC, _, _, _)          (ENDFUNC, _, _, _)
+ 19: (=, 8002, _, 1000)          (=, 5, _, n)
+ 20: (ERA, _, _, factorial)      (ERA, _, _, factorial)
+ 21: (PARAM, 1000, _, 3000)      (PARAM, n, _, k)
+ 22: (GOSUB, factorial, _, 2)    (GOSUB, factorial, _, 2)
+ 23: (=, 1002, _, 5000)          (=, factorial, _, t1)
+ 24: (=, 5000, _, 1001)          (=, t1, _, r)
+ 25: (print, _, _, 10000)        (print, _, _, "factorial de")
+ 26: (print, _, _, 1000)         (print, _, _, n)
+ 27: (print, _, _, 10001)        (print, _, _, "=")
+ 28: (print, _, _, 1001)         (print, _, _, r)
+ 29: (PRINTLN, _, _, _)          (PRINTLN, _, _, _)
+ 30: (print, _, _, 10002)        (print, _, _, "en una expresion:")
+ 31: (ERA, _, _, suma)           (ERA, _, _, suma)
+ 32: (PARAM, 8000, _, 3000)      (PARAM, 2, _, a)
+ 33: (PARAM, 8003, _, 3001)      (PARAM, 3, _, b)
+ 34: (GOSUB, suma, _, 13)        (GOSUB, suma, _, 13)
+ 35: (=, 1003, _, 5001)          (=, suma, _, t2)
+ 36: (*, 5001, 8000, 5002)       (*, t2, 2, t3)
+ 37: (+, 8001, 5002, 5003)       (+, 1, t3, t4)
+ 38: (print, _, _, 5003)         (print, _, _, t4)
+ 39: (PRINTLN, _, _, _)          (PRINTLN, _, _, _)
+ 40: (print, _, _, 10003)        (print, _, _, "anidadas:")
+ 41: (ERA, _, _, suma)           (ERA, _, _, suma)
+ 42: (ERA, _, _, suma)           (ERA, _, _, suma)
+ 43: (PARAM, 8001, _, 3000)      (PARAM, 1, _, a)
+ 44: (PARAM, 8000, _, 3001)      (PARAM, 2, _, b)
+ 45: (GOSUB, suma, _, 13)        (GOSUB, suma, _, 13)
+ 46: (=, 1003, _, 5004)          (=, suma, _, t5)
+ 47: (PARAM, 5004, _, 3000)      (PARAM, t5, _, a)
+ 48: (ERA, _, _, factorial)      (ERA, _, _, factorial)
+ 49: (PARAM, 8003, _, 3000)      (PARAM, 3, _, k)
+ 50: (GOSUB, factorial, _, 2)    (GOSUB, factorial, _, 2)
+ 51: (=, 1002, _, 5005)          (=, factorial, _, t6)
+ 52: (PARAM, 5005, _, 3001)      (PARAM, t6, _, b)
+ 53: (GOSUB, suma, _, 13)        (GOSUB, suma, _, 13)
+ 54: (=, 1003, _, 5006)          (=, suma, _, t7)
+ 55: (print, _, _, 5006)         (print, _, _, t7)
+ 56: (PRINTLN, _, _, _)          (PRINTLN, _, _, _)
+ 57: (ERA, _, _, mitad)          (ERA, _, _, mitad)
+ 58: (PARAM, 8004, _, 4000)      (PARAM, 7, _, v)
+ 59: (GOSUB, mitad, _, 16)       (GOSUB, mitad, _, 16)
+ 60: (=, 2001, _, 6000)          (=, mitad, _, t8)
+ 61: (=, 6000, _, 2000)          (=, t8, _, x)
+ 62: (print, _, _, 10004)        (print, _, _, "mitad de 7 =")
+ 63: (print, _, _, 2000)         (print, _, _, x)
+ 64: (print, _, _, 10005)        (print, _, _, "y negada")
+ 65: (ERA, _, _, mitad)          (ERA, _, _, mitad)
+ 66: (PARAM, 8004, _, 4000)      (PARAM, 7, _, v)
+ 67: (GOSUB, mitad, _, 16)       (GOSUB, mitad, _, 16)
+ 68: (=, 2001, _, 6001)          (=, mitad, _, t9)
+ 69: (neg, 6001, _, 6002)        (neg, t9, _, t10)
+ 70: (print, _, _, 6002)         (print, _, _, t10)
+ 71: (PRINTLN, _, _, _)          (PRINTLN, _, _, _)
+ 72: (END, _, _, _)              (END, _, _, _)
+
+SALIDA DEL PROGRAMA
+factorial de 5 = 120
+en una expresion: 11
+anidadas: 9
+mitad de 7 = 3.5 y negada -3.5</code></pre>
+<p>Los cuádruplos 2 a 12 son <code>factorial</code>: el 4 deja 1 en su dirección de regreso (global 1002) y el 9 copia ese valor a <code>t3</code> después de la llamada recursiva. En main, el 23 hace lo mismo tras el <code>GOSUB</code> y el 24 lo asigna a <code>r</code>.</p>
+
+<h2>11. Máquina virtual (<code>maquina_virtual/</code>)</h2>
+<h3>Memoria de ejecución: versión gráfica</h3>
+<pre><code>┌─────────────────────────────────────────────────────┐
+│ MEMORIA GLOBAL        int[ ]   float[ ]             │  una sola, vive todo el programa
+├─────────────────────────────────────────────────────┤
+│ MEMORIA CONSTANTE     int[ ]   float[ ]   letrero[ ]│  se llena al empezar con la
+│                                                     │  tabla de constantes; solo lectura
+├─────────────────────────────────────────────────────┤
+│ PILA DE EJECUCIÓN (registros de activación)         │
+│   ┌───────────────────────────────────────────────┐ │
+│   │ cuenta(1)  local[ ]  temporal[ ]  regreso 23  │ │ ← tope: memoria actual
+│   ├───────────────────────────────────────────────┤ │
+│   │ cuenta(2)  local[ ]  temporal[ ]  regreso 23  │ │
+│   ├───────────────────────────────────────────────┤ │
+│   │ cuenta(3)  local[ ]  temporal[ ]  regreso 41  │ │
+│   ├───────────────────────────────────────────────┤ │
+│   │ main                 temporal[ ]              │ │ ← siempre en el fondo
+│   └───────────────────────────────────────────────┘ │
+├─────────────────────────────────────────────────────┤
+│ PENDIENTES: registros creados por ERA que todavía   │
+│ no entran a la pila (PARAM escribe aquí)            │
+└─────────────────────────────────────────────────────┘
+IP: número del cuádruplo que se va a ejecutar</code></pre>
+
+<h3>Estructuras</h3>
+<div class="tabla"><table>
+<thead><tr><th>Estructura</th><th>Archivo</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td><code>MemoriaEjecucion</code></td><td><code>memoria.py</code></td><td>Un segmento de memoria: un diccionario <code>tipo → arreglo</code>. Cada arreglo tiene exactamente el tamaño que contó el compilador (sus <code>recursos</code>). Una casilla en <code>None</code> no tiene valor todavía.</td></tr>
+<tr><td><code>RegistroActivacion</code></td><td><code>memoria.py</code></td><td>La memoria de <strong>una</strong> llamada: su memoria local, su memoria temporal, el nombre de la función y el cuádruplo de <code>regreso</code>.</td></tr>
+<tr><td><code>memoria_global</code>, <code>memoria_constante</code></td><td><code>maquina.py</code></td><td>Una <code>MemoriaEjecucion</code> cada una; la constante se carga desde la tabla de constantes.</td></tr>
+<tr><td><code>pila</code></td><td><code>maquina.py</code></td><td>Pila de <code>RegistroActivacion</code>. El tope es la memoria actual; <code>main</code> es el registro del fondo.</td></tr>
+<tr><td><code>pendientes</code></td><td><code>maquina.py</code></td><td>Registros creados por <code>ERA</code> que esperan su <code>GOSUB</code>. Es pila porque una llamada puede empezar mientras se preparan los argumentos de otra.</td></tr>
+<tr><td><code>ip</code>, <code>renglon</code></td><td><code>maquina.py</code></td><td>Apuntador de instrucción (empieza en 1) y lo que lleva el <code>print</code> actual.</td></tr>
+</tbody></table></div>
+
+<h3>Principales métodos de acceso</h3>
+<div class="tabla"><table>
+<thead><tr><th>Método</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>MemoriaEjecucion._ubicar(dirección)</code></td><td>Convierte la dirección virtual en (arreglo del tipo, desplazamiento). Error si no pertenece a esa memoria.</td></tr>
+<tr><td><code>MemoriaEjecucion.leer(dirección)</code> / <code>escribir(dirección, valor)</code></td><td>Lee la casilla (error si está vacía) o la escribe.</td></tr>
+<tr><td><code>MaquinaVirtual.memoria_de(dirección, registro)</code></td><td>Decide en qué memoria vive la dirección: global, constante, o la local/temporal del registro del tope (o del pendiente, para <code>PARAM</code>).</td></tr>
+<tr><td><code>MaquinaVirtual.leer(dirección)</code></td><td><code>memoria_de(dirección).leer(dirección)</code>.</td></tr>
+<tr><td><code>MaquinaVirtual.escribir(dirección, valor, registro)</code></td><td>Convierte el valor al tipo de la dirección (un int en un float queda <code>3.0</code>) y lo escribe. Error si es una constante.</td></tr>
+</tbody></table></div>
+
+<h3>Cómo las direcciones virtuales indexan la memoria</h3>
+<p>La dirección ya trae el segmento y el tipo, así que la máquina no busca nombres ni guarda tipos: con una comparación de rangos y una resta llega a la casilla. Ejemplo con la dirección <strong>3001</strong>:</p>
+<ol>
+<li><code>segmento_y_tipo(3001)</code> → está en 3000–3999: segmento <strong>local</strong>, tipo <strong>int</strong>.</li>
+<li><code>memoria_de(3001)</code> → la memoria local del registro del tope de la pila.</li>
+<li>Desplazamiento = 3001 − 3000 = <strong>1</strong>.</li>
+<li>El valor está en <code>registro_actual.local.casillas["int"][1]</code>.</li>
+</ol>
+<p><strong>Tamaño exacto.</strong> Como el compilador reparte las direcciones en orden desde la base, el desplazamiento más grande es el número de direcciones usadas, que quedó en los <code>recursos</code>. <code>ERA</code> crea arreglos de ese tamaño, sin casillas de más. <strong>Recursión:</strong> todas las llamadas a una función usan las mismas direcciones locales, pero cada una tiene su propio registro, así que la misma dirección cae en el arreglo del registro del tope.</p>
+<pre><code>$ python main.py programas/funciones.bd --memoria   (memoria al terminar)
+SALIDA DEL PROGRAMA
+3
+2
+1
+total 11 promedio 6.0
+
+MEMORIA AL TERMINAR
+  GLOBAL
+        1000  11
+        2000  6.0
+  CONSTANTE
+        8000  0
+        8001  1
+        8002  3
+        8003  4
+        8004  2
+        8005  9
+        9000  2.0
+        9001  1.5
+       10000  total
+       10001  promedio
+  PILA DE EJECUCIÓN (1 registro, el tope arriba)
+      main - temporal
+            5000  8
+            5001  2</code></pre>
+
+<h3>Algoritmo de ejecución</h3>
+<p>Al empezar, la máquina carga la tabla de constantes, crea la memoria global, mete el registro de <code>main</code> a la pila y pone <code>IP = 1</code>. Después repite: lee el cuádruplo IP, lo ejecuta y, si no fue un salto, pasa al siguiente, hasta <code>END</code>.</p>
+<div class="tabla"><table>
+<thead><tr><th>Código</th><th>Acción</th></tr></thead>
+<tbody>
+<tr><td><code>+ - *</code></td><td><code>res = leer(izq) op leer(der)</code></td></tr>
+<tr><td><code>/</code></td><td>Error si el divisor es 0. Entre dos int trunca hacia el cero, como C: <code>-7 / 2 = -3</code>.</td></tr>
+<tr><td><code>&gt; &lt; !=</code></td><td><code>res = leer(izq) op leer(der)</code> (bool)</td></tr>
+<tr><td><code>=</code></td><td><code>escribir(res, leer(izq))</code>, convertido al tipo del destino</td></tr>
+<tr><td><code>neg</code></td><td><code>res = -leer(izq)</code></td></tr>
+<tr><td><code>print</code> / <code>PRINTLN</code></td><td>Agrega el valor al renglón / imprime el renglón separado por espacios y lo vacía</td></tr>
+<tr><td><code>READ</code></td><td>Lee un renglón del usuario, lo convierte al tipo de <code>res</code> y lo escribe. Error si no es un número de ese tipo o si ya no hay datos</td></tr>
+<tr><td><code>GOTO</code> / <code>GOTOF</code></td><td><code>IP = res</code> / si <code>leer(izq)</code> es falso, <code>IP = res</code></td></tr>
+<tr><td><code>ERA</code></td><td>Crea un <code>RegistroActivacion</code> con los recursos de la función y lo mete a pendientes</td></tr>
+<tr><td><code>PARAM</code></td><td>Lee el argumento en la memoria actual y lo escribe en el registro pendiente</td></tr>
+<tr><td><code>GOSUB</code></td><td>Error si hay más de 1000 llamadas abiertas. Guarda <code>regreso = IP + 1</code>, pasa el registro pendiente a la pila e <code>IP = inicio</code></td></tr>
+<tr><td><code>RETURN</code></td><td><code>escribir(buzón, leer(izq))</code>; saca el registro del tope e <code>IP = regreso</code></td></tr>
+<tr><td><code>ENDFUNC</code></td><td>Error si la función es <code>int</code>/<code>float</code> (llegó al final sin ejecutar un <code>return</code>). Si no, saca el registro e <code>IP = regreso</code></td></tr>
+<tr><td><code>END</code></td><td>Termina</td></tr>
+</tbody></table></div>
+<p>La máquina recibe dos funciones como parámetros: <code>imprimir</code> (por defecto <code>print</code>) y <code>leer_entrada</code> (por defecto <code>input</code>). Así las pruebas pueden capturar la salida y darle los datos de <code>read</code> sin usar la terminal.</p>
+<p class="pie-codigo">programas/lectura.bd</p>
+<pre><code>program lectura;
+var a, b : int;
+    precio : float;
+
+main {
+    print("Escribe dos numeros enteros:");
+    read(a);
+    read(b);
+    print("su suma es", a + b);
+    print("Escribe un precio:");
+    read(precio);
+    print("el doble:", precio * 2);
+}
+end</code></pre>
+<pre><code>$ printf '4\n6\n2.5\n' | python main.py programas/lectura.bd
+SALIDA DEL PROGRAMA
+Escribe dos numeros enteros:
+su suma es 10
+Escribe un precio:
+el doble: 5.0</code></pre>
+<p>Los números que escribe el usuario no aparecen en la salida porque llegan por la entrada estándar.</p>
+
+<h2>12. Errores</h2>
+<p>Todos los errores heredan de <code>ErrorBabyDuck</code> y se muestran con su tipo y su línea (o, en ejecución, con el cuádruplo donde ocurrieron). Algunos ejemplos reales:</p>
+<pre><code>$ python main.py programas/error_lexico.bd
+programas/error_lexico.bd: Error léxico (línea 4): carácter no reconocido '$'
+
+$ python main.py programas/error_sintaxis.bd
+programas/error_sintaxis.bd: Error de sintaxis (línea 4): no se esperaba ';' (token SEMICOLON)
+
+$ python main.py programas/error_tipos_asignacion.bd
+programas/error_tipos_asignacion.bd: Error semántico (línea 6): no se puede asignar un valor float a 'a', que es int
+
+$ python main.py programas/error_tipo_return.bd
+programas/error_tipo_return.bd: Error semántico (línea 4): la función 'mitad' es int y se quiso regresar un float
+
+$ python main.py programas/error_void_en_expresion.bd
+programas/error_void_en_expresion.bd: Error semántico (línea 9): la función 'saluda' es void: no regresa un valor y no se puede usar en una expresión
+
+$ python main.py programas/ejecucion_division_cero.bd
+SALIDA DEL PROGRAMA
+programas/ejecucion_division_cero.bd: Error de ejecución: división entre cero, en el cuádruplo 3 (/, 10, a, t1)
+
+$ python main.py programas/ejecucion_sin_return.bd
+SALIDA DEL PROGRAMA
+signo de 5: 1
+programas/ejecucion_sin_return.bd: Error de ejecución: la función 'signo' terminó sin ejecutar un return, en el cuádruplo 5 (ENDFUNC, _, _, _)</code></pre>
+
+<h2>13. Test cases</h2>
 <div class="tabla"><table>
 <thead><tr><th>Archivo</th><th>Qué prueba</th></tr></thead>
 <tbody>
 <tr><td><code>pruebas/test_lexico_y_sintaxis.py</code></td><td>Tokens, palabras reservadas, errores léxicos; programas válidos e inválidos para la gramática.</td></tr>
 <tr><td><code>pruebas/test_semantica.py</code></td><td>Cubo semántico, directorio de funciones, variables y funciones repetidas o no declaradas, tipos incompatibles.</td></tr>
-<tr><td><code>pruebas/test_expresiones.py</code></td><td>Pila, Fila y cuádruplos de expresiones (precedencia, paréntesis, menos unario), asignación y print.</td></tr>
+<tr><td><code>pruebas/test_expresiones.py</code></td><td>Pila, Fila y cuádruplos de expresiones (precedencia, paréntesis, menos unario), asignación, print, y que cada programa de <code>programas/</code> compile o falle según su nombre.</td></tr>
 <tr><td><code>pruebas/test_control_y_funciones.py</code></td><td>Direcciones virtuales, saltos de if/else/while, ERA/PARAM/GOSUB/ENDFUNC, recursos y errores de argumentos.</td></tr>
-<tr><td><code>pruebas/test_maquina_virtual.py</code></td><td>Memoria de ejecución (dirección → casilla), operaciones, división entera, conversión int → float, print en un renglón, if/while, funciones, recursión, errores de ejecución y la salida completa de los programas de ejemplo.</td></tr>
+<tr><td><code>pruebas/test_maquina_virtual.py</code></td><td>Memoria de ejecución (dirección → casilla), operaciones, división entera, conversión int → float, print, if/while, funciones, recursión, errores de ejecución y la salida completa de los programas de ejemplo.</td></tr>
+<tr><td><code>pruebas/test_read_y_return.py</code></td><td><code>read</code> con int, float, variables locales y varios seguidos, con datos inválidos o sin datos; funciones <code>int</code>/<code>float</code>, <code>return</code>, llamadas a media expresión, anidadas, con menos unario, en condiciones y recursivas; y cada error semántico y de ejecución de <code>return</code>.</td></tr>
 </tbody></table></div>
 <pre><code>$ python -m unittest
-.............................................................................................................................................
+.............................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 141 tests in 0.061s
+Ran 173 tests in 0.057s
 
 OK</code></pre>
 <p class="pie-codigo">programas/factorial.bd</p>
@@ -690,6 +927,46 @@ SALIDA DEL PROGRAMA
 7 es impar
 9 es impar
 muchos pares 5</code></pre>
+<p class="pie-codigo">programas/funciones.bd: parámetros, variable local, int pasado a parámetro float y recursión</p>
+<pre><code>program funciones;
+var total : int;
+    promedio : float;
+
+void suma(a : int, b : int) [
+    {
+        total = a + b;
+    }
+];
+
+void escala(valor : float, veces : int) [
+    var k : int;
+    {
+        k = 0;
+        while (k &lt; veces) do {
+            valor = valor * 2.0;
+            k = k + 1;
+        };
+        promedio = valor;
+    }
+];
+
+void cuenta(n : int) [
+    {
+        if (n &gt; 0) {
+            print(n);
+            cuenta(n - 1);
+        };
+    }
+];
+
+main {
+    suma(3, 4 * 2);
+    escala(total, 3);
+    escala(1.5, total - 9);
+    cuenta(3);
+    print("total", total, "promedio", promedio);
+}
+end</code></pre>
 <pre><code>$ python main.py programas/funciones.bd
 SALIDA DEL PROGRAMA
 3
@@ -697,22 +974,31 @@ SALIDA DEL PROGRAMA
 1
 total 11 promedio 6.0</code></pre>
 
-<h2>10. Cómo correrlo</h2>
-<pre><code>cd BabyDuck/Entrega6
+<h2>14. Cómo correrlo</h2>
+<pre><code>cd BabyDuck
+python3 -m venv .venv
+.venv/bin/pip install -r Entrega6/requirements.txt          # instala ply==3.11
+
+cd Entrega6
 ../.venv/bin/python main.py programas/factorial.bd               # compila y ejecuta
 ../.venv/bin/python main.py programas/factorial.bd --cuadruplos  # además, constantes y cuádruplos
-../.venv/bin/python main.py programas/factorial.bd --tablas      # además, el directorio
+../.venv/bin/python main.py programas/factorial.bd --tablas      # además, el directorio con direcciones
 ../.venv/bin/python main.py programas/factorial.bd --traza       # además, las pilas paso a paso
 ../.venv/bin/python main.py programas/factorial.bd --memoria     # además, la memoria al terminar
-../.venv/bin/python -m unittest -v                               # pruebas</code></pre>
+../.venv/bin/python main.py programas/lectura.bd                 # pide los datos de read
+../.venv/bin/python -m unittest -v                               # todas las pruebas</code></pre>
 
-<h2>11. Apoyo de IA</h2>
+<h2>15. Uso de inteligencia artificial</h2>
+<p>En todo el proyecto se usó <strong>Claude Code</strong> (asistente de programación de Anthropic) en la terminal, con acceso a la carpeta del proyecto. Se usó de dos formas: como <strong>tutor</strong> (explicaciones y preguntas de estudio) y como <strong>programador</strong> (escribir y probar código y documentos). Aquí se documenta qué se le pidió en cada etapa, qué generó, qué hizo el alumno y cómo se verificó.</p>
+
+<h3>Por etapa</h3>
 <div class="tabla"><table>
+<thead><tr><th>Etapa</th><th>Qué se le pidió</th><th>Qué generó la IA</th></tr></thead>
 <tbody>
-<tr><th>Herramienta</th><td>Claude Code (asistente de programación de Anthropic) en la terminal.</td></tr>
-<tr><th>Consultas de apoyo</th><td>Preguntas de estudio y de diseño durante la entrega: cómo optimizar y explicar el cubo semántico, cómo diseñar una buena máquina virtual (mapa de memoria, registros de activación, cómo indexar con direcciones virtuales), qué son los puntos neurálgicos y cómo colocarlos en PLY, cómo funcionan los saltos GOTO/GOTOF y su rellenado, y qué habría que cambiar para agregar <code>return</code>, <code>read</code> o tipos nuevos. También se comparó el parser con otro ejemplo para hacerlo más fácil de leer.</td></tr>
-<tr><th>Qué generó</th><td>La máquina virtual (<code>maquina_virtual/</code>), el punto 30 (<code>PRINTLN</code>), la reorganización en carpetas, la reescritura de los puntos neurálgicos sin reglas vacías, <code>pruebas/test_maquina_virtual.py</code>, los programas de error de ejecución y este documento. También una guía de estudio interactiva del curso con simuladores de cuádruplos y de la máquina virtual.</td></tr>
-<tr><th>Cómo se verificó</th><td>Las 141 pruebas automáticas; se comparó que los cuádruplos de todos los programas de ejemplo fueran iguales a los de la entrega 4 (salvo los <code>PRINTLN</code>) y que los mensajes de error no cambiaran; se revisó a mano la salida de cada programa. Las salidas de este documento las produce el código al construirlo.</td></tr>
+<tr><td>Entregas 0 a 3 (léxico, scanner y parser, semántica, cuádruplos de expresiones)</td><td>En una conversación de estudio, que explicara la gramática de BabyDuck, el léxico (tokens y expresiones regulares) y cómo se generan los cuádruplos con las pilas.</td><td>Una guía de estudio de lo que lleva el análisis léxico (expresiones regulares, tokens y palabras reservadas), la gramática y la generación de cuádruplos. También la documentación de estas entregas: diagramas, tablas y la comparación de herramientas que llevó a elegir PLY.</td></tr>
+<tr><td>Entrega 4 (estatutos, funciones y direcciones virtuales)</td><td>Un curso interactivo de la materia para estudiar desde los primeros principios (expresiones regulares, autómatas, gramáticas, análisis LL y LR con los ejercicios de clase, semántica y cuádruplos). Después, la implementación de la entrega.</td><td>Cuádruplos de if/else/while, declaración e invocación de funciones, direcciones virtuales, programas, pruebas y el documento.</td></tr>
+<tr><td>Entrega 5 (máquina virtual)</td><td>Preguntas de diseño: cómo optimizar y explicar el cubo semántico, cómo diseñar la máquina virtual (mapa de memoria, registros de activación, indexar con direcciones virtuales), qué son los puntos neurálgicos y cómo colocarlos en PLY, cómo funcionan los saltos y su rellenado. Se le pidió comparar el parser con otro ejemplo para hacerlo más fácil de leer.</td><td>La máquina virtual y su memoria, el cuádruplo <code>PRINTLN</code>, la reorganización en carpetas, la reescritura de los puntos neurálgicos sin reglas vacías, pruebas y una guía de estudio interactiva del curso con simuladores de cuádruplos y de la máquina virtual.</td></tr>
+<tr><td>Entrega final (read, funciones con tipo y return)</td><td>Explicaciones de estudio (factor, el orden de los archivos de semántica, el ciclo de FUNCS, qué faltaba del lenguaje) y la implementación de lo que faltaba. El alumno escribió la regla de <code>read</code> y <code>generar_read</code>, propuso separar la regla <code>body</code>, y revisó y probó el resultado.</td><td>La ejecución de <code>read</code>, las funciones <code>int</code>/<code>float</code> con <code>return</code>, las llamadas dentro de expresiones, sus pruebas y esta documentación.</td></tr>
 </tbody></table></div>
 
 </main>

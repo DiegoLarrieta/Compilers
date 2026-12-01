@@ -1,0 +1,14 @@
+program lectura;
+var a, b : int;
+    precio : float;
+
+main {
+    print("Escribe dos numeros enteros:");
+    read(a);
+    read(b);
+    print("su suma es", a + b);
+    print("Escribe un precio:");
+    read(precio);
+    print("el doble:", precio * 2);
+}
+end

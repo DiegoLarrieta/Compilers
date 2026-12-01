@@ -24,10 +24,11 @@ LIMITE_LLAMADAS = 1000
 class MaquinaVirtual:
     """Ejecuta los cuádruplos de un programa ya compilado."""
 
-    def __init__(self, compilacion, imprimir=print, limite_pasos=None):
+    def __init__(self, compilacion, imprimir=print, limite_pasos=None, leer_entrada=input):
         self.cuadruplos = compilacion.cuadruplos
         self.directorio = compilacion.directorio
         self.imprimir = imprimir            # a dónde va cada renglón de salida
+        self.leer_entrada = leer_entrada    # de dónde sale lo que pide el read
         self.limite_pasos = limite_pasos    # para pruebas: corta un ciclo infinito
 
         programa = self.directorio.funciones[self.directorio.nombre_programa]
@@ -108,6 +109,21 @@ class MaquinaVirtual:
         elif op == "PRINTLN":
             self.imprimir(" ".join(self.renglon))
             self.renglon = []
+        elif op == "READ":
+            # El usuario escribe un texto; se convierte al tipo de la variable.
+            try:
+                texto = self.leer_entrada().strip()
+            except EOFError:
+                raise ErrorEjecucion("read no tiene más datos que leer") from None
+            tipo = segmento_y_tipo(res)[1]
+            try:
+                if tipo == INT:
+                    valor = int(texto)
+                else:
+                    valor = float(texto)
+            except ValueError:
+                raise ErrorEjecucion(f"se esperaba un valor {tipo} y se leyó '{texto}'") from None
+            self.escribir(res, valor)
         elif op == "GOTO":
             self.ip = res
             return True
@@ -129,7 +145,16 @@ class MaquinaVirtual:
             self.pila.append(registro)
             self.ip = res
             return True
+        elif op == "RETURN":
+            # copia el valor al buzón global y sale de la función, como ENDFUNC
+            self.escribir(res, self.leer(izq))
+            self.ip = self.pila.pop().regreso
+            return True
         elif op == "ENDFUNC":
+            # llegar aquí en una función int/float = ningún return se ejecutó
+            funcion = self.directorio.funciones[self.pila[-1].nombre]
+            if funcion.tipo in (INT, FLOAT):
+                raise ErrorEjecucion(f"la función '{funcion.nombre}' terminó sin ejecutar un return")
             self.ip = self.pila.pop().regreso
             return True
         elif op == "END":
@@ -187,8 +212,8 @@ def como_texto(valor, tipo):
     return str(valor)
 
 
-def ejecutar(compilacion, imprimir=print, limite_pasos=None):
+def ejecutar(compilacion, imprimir=print, limite_pasos=None, leer_entrada=input):
     """Atajo: crea la máquina, la corre y la regresa (para revisar su memoria)."""
-    maquina = MaquinaVirtual(compilacion, imprimir, limite_pasos)
+    maquina = MaquinaVirtual(compilacion, imprimir, limite_pasos, leer_entrada)
     maquina.ejecutar()
     return maquina

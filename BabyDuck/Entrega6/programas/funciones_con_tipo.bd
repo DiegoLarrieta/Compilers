@@ -1,0 +1,35 @@
+program con_tipo;
+var n, r : int;
+    x : float;
+
+int factorial(k : int) [
+    {
+        if (k < 2) {
+            return 1;
+        };
+        return k * factorial(k - 1);
+    }
+];
+
+int suma(a : int, b : int) [
+    {
+        return a + b;
+    }
+];
+
+float mitad(v : float) [
+    {
+        return v / 2;
+    }
+];
+
+main {
+    n = 5;
+    r = factorial(n);
+    print("factorial de", n, "=", r);
+    print("en una expresion:", 1 + suma(2, 3) * 2);
+    print("anidadas:", suma(suma(1, 2), factorial(3)));
+    x = mitad(7);
+    print("mitad de 7 =", x, "y negada", -mitad(7));
+}
+end

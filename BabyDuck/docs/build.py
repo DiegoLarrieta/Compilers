@@ -9,6 +9,7 @@ que el documento nunca muestre una salida distinta a la que da el código:
 
     {{archivo:Entrega3/programas/x.bd}}     contenido de un archivo
     {{cmd:Entrega3|main.py programas/x.bd}} salida de correr python en esa carpeta
+    {{cmd:Entrega6|main.py programas/x.bd|4 6}}  igual, y "teclea" 4 y 6 para los read
     {{gramatica:Entrega1}}                  gramática que PLY registró en esa entrega
 
 Uso (desde la carpeta BabyDuck):
@@ -47,14 +48,14 @@ def leer(*partes):
         return archivo.read()
 
 
-def correr(carpeta, argumentos):
+def correr(carpeta, argumentos, entrada=""):
     """Corre python en la carpeta de una entrega y regresa lo que imprimió."""
     proceso = subprocess.run(
         [sys.executable] + argumentos, cwd=os.path.join(RAIZ, carpeta),
-        capture_output=True, text=True,
+        capture_output=True, text=True, input=entrada,
     )
     salida = proceso.stdout + proceso.stderr
-    # PLY avisa de tokens sin usar (RETURN, entrega 5); el aviso se explica en el texto.
+    # PLY avisa de tokens sin usar (RETURN en las entregas 1 a 5); el aviso se explica en el texto.
     salida = "\n".join(l for l in salida.splitlines() if not l.startswith("WARNING:"))
     return salida.strip("\n")
 
@@ -84,8 +85,9 @@ def sustituir(marcador):
     if tipo == "archivo":
         texto = leer(RAIZ, valor).rstrip("\n")
     elif tipo == "cmd":
-        carpeta, _, argumentos = valor.partition("|")
-        texto = correr(carpeta, argumentos.split())
+        carpeta, argumentos, *entrada = valor.split("|")
+        datos = "".join(dato + "\n" for dato in entrada[0].split()) if entrada else ""
+        texto = correr(carpeta, argumentos.split(), datos)
     elif tipo == "gramatica":
         texto = gramatica(valor)
     else:
