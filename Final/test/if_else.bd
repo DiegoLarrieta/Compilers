@@ -1,0 +1,12 @@
+program IfElse;
+var a : int;
+
+main {
+    a = 7;
+    if (a > 5) {
+        print("mayor");
+    } else {
+        print("menor");
+    };
+}
+end

@@ -1,0 +1,18 @@
+program Fibonacci;
+var r : int;
+
+int fib(n : int) [
+    {
+        if (n < 2) {
+            return n;
+        } else {
+            return fib(n - 1) + fib(n - 2);
+        };
+    }
+];
+
+main {
+    r = fib(10);
+    print(r);
+}
+end

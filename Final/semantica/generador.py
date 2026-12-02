@@ -34,11 +34,23 @@ class GeneradorCuadruplos:
         self.POper = Pila()
         self.PilaO = Pila()
         self.PTipos = Pila()
-        self.PSalltos = Pila()
+        self.PSaltos = Pila()
         self.PLlamadas = Pila()
 
         self.fila = Fila()
         self.direcciones = direcciones or Direcciones()
+
+    @property
+    def cuadruplos(self):
+        return self.fila.como_lista()
+
+    def cont(self):
+        # número que tendrá el siguiente cuádruplo
+        return len(self.fila) + 1
+
+    def rellenar(self, numero, destino):
+        # el salto pendiente del cuádruplo `numero` ahora va a `destino`
+        self.fila[numero - 1].resultado = destino
 
         # Expresiones
     def meter_operando(self, direccion, tipo):
@@ -47,9 +59,9 @@ class GeneradorCuadruplos:
 
     def meter_constante(self, valor, tipo):
         # saca la dirección de la constante y la mete a PilaO como cualquier operando.
-        self.meter_operando(self.direcciones.constantes(valor,tipo),tipo)
+        self.meter_operando(self.direcciones.constante(valor, tipo),tipo)
 
-    def meter_operando(self, operador):
+    def meter_operador(self, operador):
         self.POper.meter(operador)
 
     def abrir_parentesis(self):
@@ -64,13 +76,13 @@ class GeneradorCuadruplos:
             return
         operador = self.POper.sacar()
         der = self.PilaO.sacar()
-        tipo_der = self.PilaO.sacar()
+        tipo_der = self.PTipos.sacar()
         izq = self.PilaO.sacar()
         tipo_izq = self.PTipos.sacar()
 
         tipo = tipo_resultante(operador, tipo_izq , tipo_der)
         if tipo == ERROR:
-            raise ErrorSemantico(f"tipos incompatibles:{tipo_izq}{operador}{tipo_der}")
+            raise ErrorSemantico(f"tipos incompatibles: {tipo_izq} {operador} {tipo_der}", linea)
 
         temporal = self.direcciones.temporal(tipo)
         self.fila.encolar(Cuadruplo(operador,izq,der,temporal))
@@ -97,7 +109,7 @@ class GeneradorCuadruplos:
         valor = self.PilaO.sacar()
         tipo = self.PTipos.sacar()
         if tipo_resultante("=", variable.tipo, tipo) == ERROR:
-            raise ErrorSemantico(f"no se puede asignar {tipo} a  '{variable.nombre}',"
+            raise ErrorSemantico(f"no se puede asignar un valor {tipo} a '{variable.nombre}', "
                                     f"que es {variable.tipo}", linea)
         self.fila.encolar(Cuadruplo("=",valor, resultado=variable.direccion))
 
@@ -111,7 +123,7 @@ class GeneradorCuadruplos:
     def generar_print_letrero(self,texto):
         # print("hola")  ->  (print, _, _, dirección de la constante "hola")
         direccion = self.direcciones.constante(texto, LETRERO)
-        self.fila.encolar(Cuadruplo ("print", resultado = self.direccion))
+        self.fila.encolar(Cuadruplo ("print", resultado=direccion))
 
     def generar_println(self):
         # al terminar el print  ->  (PRINTLN, _, _, _)
@@ -123,15 +135,15 @@ class GeneradorCuadruplos:
 
     # Saltos if / else / while
 
-    def generar_goto(self, estatuto, linea=None):
+    def generar_gotof(self, estatuto, linea=None):
         # la condición debe ser bool; (GOTOF, condición, _, ???) y su número va a PSaltos
         condicion = self.PilaO.sacar()
         tipo = self.PTipos.sacar()
         if tipo != BOOL:
             raise ErrorSemantico(
                 f"la condición del {estatuto} debe ser una comparación (se recibió {tipo})", linea)
-            self.fila.encolar(Cuadruplo("GOTOF", condicion))
-            self.PSaltos.meter(self.cont() - 1)
+        self.fila.encolar(Cuadruplo("GOTOF", condicion))
+        self.PSaltos.meter(self.cont() - 1)
 
     def generar_else(self):
         # (GOTO, _, _, ???) para saltarse el else, y el GOTOF ya puede ir al else
@@ -146,7 +158,7 @@ class GeneradorCuadruplos:
 
     def inicio_while(self):
         # se guarda dónde empieza la condición, para regresar ahí en cada vuelta
-        self.PSaltos.meter(self.count())
+        self.PSaltos.meter(self.cont())
 
     def fin_while(self):
         fin = self.PSaltos.sacar()

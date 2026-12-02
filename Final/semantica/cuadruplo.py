@@ -1,33 +1,43 @@
-# Operador | izquierdo | derecho | resultado = dirrecion donde se guarda el resultado
+"""
+cuadruplo.py - Un cuádruplo: (operador, izquierdo, derecho, resultado).
+
+Los campos son DIRECCIONES VIRTUALES (ver direcciones.py). Un campo que no se
+usa vale VACIO (None) y se imprime como _.
+
+    + - * / > < != = neg       aritméticos, relacionales, asignación, menos unario
+    (print,   _,         _, valor)       agrega un valor al renglón
+    (PRINTLN, _,         _, _)           imprime el renglón
+    (READ,    _,         _, variable)    lee un valor del usuario y lo guarda
+    (GOTO,    _,         _, destino)     salto
+    (GOTOF,   condición, _, destino)     salto si la condición es falsa
+    (ERA,     _,         _, función)     reserva la memoria de la función
+    (PARAM,   argumento, _, parámetro)   copia el argumento al parámetro
+    (GOSUB,   función,   _, inicio)      entra a la función
+    (RETURN,  valor,     _, buzón)       deja el valor en el buzón global y sale
+    (ENDFUNC, _,         _, _)           sale de la función
+    (END,     _,         _, _)           fin del programa
+"""
+
+VACIO = None   # para los espacios del cuádruplo que no se usan
 
 
-class Cuadruplo : 
-    def __init__(self, operador, izquierdo, derecho , resultado, legible):
+class Cuadruplo:
+    """
+    operador:  la operación ('+', '=', 'GOTOF', 'PARAM', ...)
+    izquierdo: dirección del operando izquierdo
+    derecho:   dirección del operando derecho
+    resultado: dirección donde se guarda el resultado (o el destino de un salto)
+    """
+
+    def __init__(self, operador, izquierdo=VACIO, derecho=VACIO, resultado=VACIO):
         self.operador = operador
         self.izquierdo = izquierdo
         self.derecho = derecho
-        self.resultado = resultado 
-        self.legible = list(legible)
-
-    def como_tupla(self):
-        return (self.operador, self.izquierdo, self.derecho, self.resultado)
-
-    def como_tupla_legible(self):
-        return tuple(self,self.legible)
-
-    def rellenar(self, destino):
-        'Pone el destino de un salto que se genero pendiente'
-        self.resultado = destino
-        self.legible[3] = destino
-
-    @staticmethod
-    def _texto(campos):
-        return "(" + ", ".join("_" if campo is None else str(campo) for campo in campos) + ")"
+        self.resultado = resultado
 
     def __str__(self):
-        return self._texto(self.como_tupla())
-
-    def texto_legible(self):
-        return self._texto(self.legible)
+        # (+, 1000, 1001, 5000)
+        campos = (self.operador, self.izquierdo, self.derecho, self.resultado)
+        return "(" + ", ".join("_" if campo is VACIO else str(campo) for campo in campos) + ")"
 
     __repr__ = __str__

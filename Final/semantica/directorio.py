@@ -16,7 +16,8 @@ class Funcion:
         self.tipo = tipo
         self.parametros = []
         self.direcciones_parametros = []
-        self.direccion_return = None
+        self.direccion_retorno = None
+        self.tiene_return = False
         self.inicio = None
         self.recursos = {}
         self.variables = TablaVariables()
@@ -78,22 +79,25 @@ class DirectorioFunciones:
 
     def fin_programa(self):
         'Memoria que usa el programa: globales, temporales de main y constantes'
-        self.funcion_actual().recursos = {GLOBAL : self.direccion.globales.conteo(),
-                                          TEMPORAL: self.dirreciones.temporales.conteo(),
+        self.funcion_actual().recursos = {GLOBAL : self.direcciones.globales.conteo(),
+                                          TEMPORAL: self.direcciones.temporales.conteo(),
                                           CONSTANTE: self.direcciones.constantes.conteo()}
 
     def agregar_variable(self, nombre, tipo, linea=None, es_parametro=False):
         'Agrega la variable al alcance actual y le da su direccion'
 
         funcion = self.funcion_actual()
-        if funcion.variable.existe(nombre):
-            donde = "global" if self.alcance_actual == self.nombre_program else{
+        if funcion.variables.existe(nombre):
+            donde = "global" if self.alcance_actual == self.nombre_programa else \
                 f"en la función '{self.alcance_actual}'"
-            }
             raise ErrorSemantico(f"la variable '{nombre}' ya fue declarada ({donde})", linea)
         es_global = self.alcance_actual == self.nombre_programa
-        dirrecion = self.dirreciones.variable(tipo, es_global)
-        funcion.variable.agregar(nombre, tipo, es_parametro, dirrecion)
+        direccion = self.direcciones.variable(tipo, es_global)
+        funcion.variables.agregar(nombre, tipo, es_parametro, direccion)
+        if es_parametro:
+            # la firma: tipo y dirección de cada parámetro, en orden
+            funcion.parametros.append(tipo)
+            funcion.direcciones_parametros.append(direccion)
 
     def buscar_variable(self, nombre, linea=None):
         'Busca primero en la funcion actual y luego en las globales'

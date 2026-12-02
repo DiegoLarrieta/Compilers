@@ -2,6 +2,7 @@
 
 from semantica.cubo_semantico import BOOL, FLOAT, INT
 from semantica.errores import ErrorSemantico
+from semantica.tablas import TablaConstantes
 
 LETRERO = "letrero"
 TAMANO = 1000

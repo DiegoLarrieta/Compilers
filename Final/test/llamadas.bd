@@ -1,0 +1,14 @@
+program Llamadas;
+var r : int;
+
+int doble(n : int) [
+    {
+        return n * 2;
+    }
+];
+
+main {
+    r = doble(4) + 1;
+    print(r);
+}
+end

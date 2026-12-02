@@ -22,7 +22,7 @@ def main(argumentos):
         codigo = archivo.read()
 
     try:
-        compilacion = compilar(codigo, con_traza="--traza" in argumentos)
+        compilacion = compilar(codigo)
     except ErrorBabyDuck as error:
         print(f"{ruta}: {error}")
         return 1
@@ -32,16 +32,11 @@ def main(argumentos):
         print(compilacion.directorio.como_texto())
         print()
 
-    if "--traza" in argumentos:
-        print("PILAS PASO A PASO")
-        print(compilacion.generador.traza_como_texto())
-        print()
-
     if "--cuadruplos" in argumentos:
         print("TABLA DE CONSTANTES")
         print(compilacion.direcciones.tabla_constantes.como_texto() or "  (vacía)")
         print()
-        print("FILA DE CUÁDRUPLOS (direcciones | nombres)")
+        print("FILA DE CUÁDRUPLOS")
         print(compilacion.generador.como_texto() or "(vacía)")
         print()
 
@@ -53,10 +48,6 @@ def main(argumentos):
         print(f"{ruta}: {error}")
         return 1
 
-    if "--memoria" in argumentos:
-        print()
-        print("MEMORIA AL TERMINAR")
-        print(maquina.memoria_como_texto())
     return 0
 
 

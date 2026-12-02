@@ -1,0 +1,10 @@
+program Precedencia;
+var r : int;
+
+main {
+    r = 2 + 3 * 4;
+    print(r);
+    r = (2 + 3) * 4;
+    print(r);
+}
+end

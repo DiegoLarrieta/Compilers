@@ -1,0 +1,15 @@
+program Expresiones;
+var a, b : int;
+    x : float;
+
+main {
+    a = 10;
+    b = 3;
+    x = 2.5;
+    print(a - b);
+    print(a * b);
+    print(a / b);
+    print(x * 2);
+    print(-a);
+}
+end

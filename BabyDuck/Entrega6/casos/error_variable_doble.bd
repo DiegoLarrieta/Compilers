@@ -1,0 +1,8 @@
+program ErrorVariableDoble;
+var a : int;
+    a : float;
+
+main {
+    a = 5;
+}
+end

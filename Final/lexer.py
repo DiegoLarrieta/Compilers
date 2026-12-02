@@ -4,6 +4,8 @@ import sys
 # Construye el lexer y el parser
 import ply.lex as lex 
 
+from semantica.errores import ErrorLexico
+
 
 # Deginimos las palabras reservadas
 palabras_reservadas = {

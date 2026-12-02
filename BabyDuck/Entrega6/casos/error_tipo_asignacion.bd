@@ -1,0 +1,7 @@
+program ErrorTipoAsignacion;
+var a : int;
+
+main {
+    a = 2.5;
+}
+end

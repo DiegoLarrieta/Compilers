@@ -1,0 +1,14 @@
+program ErrorFuncionDoble;
+
+void f() [
+    { }
+];
+
+void f() [
+    { }
+];
+
+main {
+    f();
+}
+end

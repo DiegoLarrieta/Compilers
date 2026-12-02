@@ -1,0 +1,7 @@
+program ErrorNoDeclarada;
+var a : int;
+
+main {
+    b = 5;
+}
+end

@@ -1,0 +1,13 @@
+program Funciones;
+
+void saluda(n : int) [
+    {
+        print("hola", n);
+    }
+];
+
+main {
+    saluda(1);
+    saluda(2);
+}
+end

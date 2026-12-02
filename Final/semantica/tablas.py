@@ -8,7 +8,7 @@ class Variable:
         self.nombre = nombre
         self.tipo = tipo
         self.es_parametro = es_parametro # para saber si 
-        self.dirrecion = direccion
+        self.direccion = direccion
 
     def __repr__(self):
         return f"Variable({self.nombre!r}, {self.tipo!r}, {self.direccion})"

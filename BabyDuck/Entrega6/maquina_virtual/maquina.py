@@ -12,17 +12,31 @@ directorio de funciones) y EJECUTA los cuádruplos uno por uno, desde el 1:
 La memoria donde guarda los valores está en memoria.py.
 """
 
+import sys
+
 from maquina_virtual.memoria import MemoriaEjecucion, RegistroActivacion
 from semantica.cubo_semantico import BOOL, FLOAT, INT
 from semantica.direcciones import CONSTANTE, GLOBAL, LETRERO, LOCAL, segmento_y_tipo
 from semantica.errores import ErrorEjecucion
 
 # Si la pila crece más que esto, casi seguro es una recursión que no termina.
-LIMITE_LLAMADAS = 1000
+LIMITE_LLAMADAS = 100000
+
+# Python no deja imprimir enteros de más de 4300 dígitos (fact(5000) tiene 16326).
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
 
 
 class MaquinaVirtual:
-    """Ejecuta los cuádruplos de un programa ya compilado."""
+    """
+    Mapa de memoria de ejecución:
+    memoria_global:    variables globales y buzones de las funciones
+    memoria_constante: las constantes del programa (solo se leen)
+    pila:              un registro por cada llamada activa (locales y temporales);
+                       el de hasta arriba es la memoria actual, main está al fondo
+    pendientes:        los registros que crea ERA, "dormidos" hasta el GOSUB
+    ip:                instruction pointer, el número del cuádruplo que toca
+    """
 
     def __init__(self, compilacion, imprimir=print, limite_pasos=None, leer_entrada=input):
         self.cuadruplos = compilacion.cuadruplos
@@ -34,34 +48,32 @@ class MaquinaVirtual:
         programa = self.directorio.funciones[self.directorio.nombre_programa]
         self.memoria_global = MemoriaEjecucion(GLOBAL, programa.recursos.get(GLOBAL, {}))
         self.memoria_constante = MemoriaEjecucion(CONSTANTE, programa.recursos.get(CONSTANTE, {}))
+        # se pasa cada constante de la tabla de constantes a su memoria
         for direccion, valor in compilacion.direcciones.tabla_constantes.valores():
             self.memoria_constante.escribir(direccion, valor)
 
-        # main no tiene locales, pero sí temporales: es el registro del fondo.
-        self.pila = [RegistroActivacion(programa, "main")]
-        self.pendientes = []    # registros creados por ERA que aún no entran
+        self.pila = [RegistroActivacion(programa, "main")]   # main: sus temporales
+        self.pendientes = []
         self.renglon = []       # lo que lleva el print actual
         self.ip = 1             # los cuádruplos se numeran desde 1
-        self.pasos = 0
 
-    # ------------------------------------------------------------------
-    # Acceso a memoria
-    # ------------------------------------------------------------------
+    # ----- Memoria -----
+
     def memoria_de(self, direccion, registro=None):
-        """¿En qué memoria vive esta dirección? Lo dice su rango."""
+        # según el rango de la dirección se decide en qué memoria está
         segmento, _ = segmento_y_tipo(direccion)
         if segmento == GLOBAL:
             return self.memoria_global
         if segmento == CONSTANTE:
             return self.memoria_constante
-        registro = registro or self.pila[-1]
+        registro = registro or self.pila[-1]      # local o temporal: la llamada actual
         return registro.local if segmento == LOCAL else registro.temporal
 
     def leer(self, direccion):
         return self.memoria_de(direccion).leer(direccion)
 
     def escribir(self, direccion, valor, registro=None):
-        """Guarda el valor convertido al tipo de la dirección (un int en un float -> 3.0)."""
+        # el valor se convierte al tipo de la dirección (3 en un float -> 3.0)
         segmento, tipo = segmento_y_tipo(direccion)
         if segmento == CONSTANTE:
             raise ErrorEjecucion(f"no se puede cambiar la constante {direccion}")
@@ -71,73 +83,120 @@ class MaquinaVirtual:
             valor = int(valor)
         self.memoria_de(direccion, registro).escribir(direccion, valor)
 
-    # ------------------------------------------------------------------
-    # Ejecución
-    # ------------------------------------------------------------------
+    # ----- Ejecución -----
+
     def ejecutar(self):
-        """Ciclo principal: toma el cuádruplo del IP, lo ejecuta y sigue, hasta END."""
+        # procesador: lee el cuádruplo del IP y hace lo que dice su operador, hasta END
+        pasos = 0
         while True:
             cuadruplo = self.cuadruplos[self.ip - 1]
-            self.pasos += 1
-            if self.limite_pasos is not None and self.pasos > self.limite_pasos:
+            pasos += 1
+            if self.limite_pasos is not None and pasos > self.limite_pasos:
                 raise ErrorEjecucion(f"se pasaron los {self.limite_pasos} pasos (¿ciclo infinito?)")
+            if cuadruplo.operador == "END":
+                return
             try:
-                if not self.ejecutar_cuadruplo(cuadruplo):
-                    return
+                self.ejecutar_cuadruplo(cuadruplo)
             except ErrorEjecucion as error:
-                raise ErrorEjecucion(f"{error.mensaje}, en el cuádruplo {self.ip} "
-                                     f"{cuadruplo}") from None
+                # se agrega en qué cuádruplo falló
+                raise ErrorEjecucion(f"{error.mensaje}, en el cuádruplo {self.ip} {cuadruplo}") from None
 
     def ejecutar_cuadruplo(self, cuadruplo):
-        """Ejecuta UN cuádruplo y mueve el IP. Regresa False cuando llega a END."""
-        op, izq, der, res = (cuadruplo.operador, cuadruplo.izquierdo,
-                             cuadruplo.derecho, cuadruplo.resultado)
+        op = cuadruplo.operador
+        izq = cuadruplo.izquierdo
+        der = cuadruplo.derecho
+        res = cuadruplo.resultado
 
-        if op in OPERACIONES:
-            a, b = self.leer(izq), self.leer(der)
-            if op == "/" and b == 0:
+        if op == "+":
+            self.escribir(res, self.leer(izq) + self.leer(der))
+            self.ip += 1
+
+        elif op == "-":
+            self.escribir(res, self.leer(izq) - self.leer(der))
+            self.ip += 1
+
+        elif op == "*":
+            self.escribir(res, self.leer(izq) * self.leer(der))
+            self.ip += 1
+
+        elif op == "/":
+            a = self.leer(izq)
+            b = self.leer(der)
+            if b == 0:
                 raise ErrorEjecucion("división entre cero")
-            valor = OPERACIONES[op](a, b)
-            if op == "/" and segmento_y_tipo(res)[1] == INT:
-                valor = division_entera(a, b)
-            self.escribir(res, valor)
+            if segmento_y_tipo(res)[1] == INT:
+                self.escribir(res, division_entera(a, b))    # int / int: 7 / 2 = 3
+            else:
+                self.escribir(res, a / b)
+            self.ip += 1
+
+        elif op == ">":
+            self.escribir(res, self.leer(izq) > self.leer(der))
+            self.ip += 1
+
+        elif op == "<":
+            self.escribir(res, self.leer(izq) < self.leer(der))
+            self.ip += 1
+
+        elif op == "!=":
+            self.escribir(res, self.leer(izq) != self.leer(der))
+            self.ip += 1
+
         elif op == "neg":
+            # (neg, a, _, t1): menos unario
             self.escribir(res, -self.leer(izq))
+            self.ip += 1
+
         elif op == "=":
             self.escribir(res, self.leer(izq))
+            self.ip += 1
+
         elif op == "print":
+            # agrega el valor al renglón; se imprime todo junto en PRINTLN
             self.renglon.append(como_texto(self.leer(res), segmento_y_tipo(res)[1]))
+            self.ip += 1
+
         elif op == "PRINTLN":
             self.imprimir(" ".join(self.renglon))
             self.renglon = []
+            self.ip += 1
+
         elif op == "READ":
-            # El usuario escribe un texto; se convierte al tipo de la variable.
+            # el usuario escribe un texto y se convierte al tipo de la variable
             try:
                 texto = self.leer_entrada().strip()
             except EOFError:
                 raise ErrorEjecucion("read no tiene más datos que leer") from None
             tipo = segmento_y_tipo(res)[1]
             try:
-                if tipo == INT:
-                    valor = int(texto)
-                else:
-                    valor = float(texto)
+                valor = int(texto) if tipo == INT else float(texto)
             except ValueError:
                 raise ErrorEjecucion(f"se esperaba un valor {tipo} y se leyó '{texto}'") from None
             self.escribir(res, valor)
+            self.ip += 1
+
         elif op == "GOTO":
             self.ip = res
-            return True
+
         elif op == "GOTOF":
+            # si la condición es falsa se salta; si no, sigue
             if not self.leer(izq):
                 self.ip = res
-                return True
+            else:
+                self.ip += 1
+
         elif op == "ERA":
+            # se crea la memoria nueva de la función, todavía "dormida"
             self.pendientes.append(RegistroActivacion(self.directorio.funciones[res]))
+            self.ip += 1
+
         elif op == "PARAM":
-            # se LEE en la memoria actual y se ESCRIBE en la que se está preparando
+            # el argumento se lee en la memoria actual y se escribe en la memoria nueva
             self.escribir(res, self.leer(izq), self.pendientes[-1])
+            self.ip += 1
+
         elif op == "GOSUB":
+            # la memoria nueva entra a la pila, se anota a dónde regresar y se salta
             if len(self.pila) >= LIMITE_LLAMADAS:
                 raise ErrorEjecucion(f"más de {LIMITE_LLAMADAS} llamadas abiertas "
                                      f"(¿recursión que no termina?)")
@@ -145,31 +204,25 @@ class MaquinaVirtual:
             registro.regreso = self.ip + 1
             self.pila.append(registro)
             self.ip = res
-            return True
+
         elif op == "RETURN":
-            # copia el valor al buzón global y sale de la función, como ENDFUNC
+            # el valor va al buzón global, se saca la memoria de la función y se regresa
             self.escribir(res, self.leer(izq))
             self.ip = self.pila.pop().regreso
-            return True
+
         elif op == "ENDFUNC":
-            # llegar aquí en una función int/float = ningún return se ejecutó
+            # si la función es int/float y llegó aquí, no pasó por ningún return
             funcion = self.directorio.funciones[self.pila[-1].nombre]
             if funcion.tipo in (INT, FLOAT):
                 raise ErrorEjecucion(f"la función '{funcion.nombre}' terminó sin ejecutar un return")
             self.ip = self.pila.pop().regreso
-            return True
-        elif op == "END":
-            return False
+
         else:
             raise ErrorEjecucion(f"operador desconocido {op}")
-        self.ip += 1
-        return True
 
-    # ------------------------------------------------------------------
-    # Despliegue
-    # ------------------------------------------------------------------
+    # ----- Para mostrar (opción --memoria) -----
+
     def memoria_como_texto(self):
-        """El mapa de memoria con lo que tiene en este momento."""
         def bloque(titulo, memoria):
             casillas = memoria.ocupadas()
             lineas = [f"  {titulo}"]
@@ -187,25 +240,14 @@ class MaquinaVirtual:
         return "\n".join(lineas)
 
 
-OPERACIONES = {
-    "+": lambda a, b: a + b,
-    "-": lambda a, b: a - b,
-    "*": lambda a, b: a * b,
-    "/": lambda a, b: a / b,
-    ">": lambda a, b: a > b,
-    "<": lambda a, b: a < b,
-    "!=": lambda a, b: a != b,
-}
-
-
 def division_entera(a, b):
-    """int / int trunca hacia el cero, como en C: 7 / 2 = 3 y -7 / 2 = -3."""
+    # int / int trunca hacia el cero, como en C: 7 / 2 = 3 y -7 / 2 = -3
     cociente = abs(a) // abs(b)
     return cociente if (a < 0) == (b < 0) else -cociente
 
 
 def como_texto(valor, tipo):
-    """Cómo se ve un valor en la salida del print."""
+    # cómo se ve un valor en la salida del print
     if tipo == BOOL:
         return "true" if valor else "false"
     if tipo == LETRERO:
@@ -214,7 +256,7 @@ def como_texto(valor, tipo):
 
 
 def ejecutar(compilacion, imprimir=print, limite_pasos=None, leer_entrada=input):
-    """Atajo: crea la máquina, la corre y la regresa (para revisar su memoria)."""
+    # atajo: crea la máquina, la corre y la regresa (para revisar su memoria)
     maquina = MaquinaVirtual(compilacion, imprimir, limite_pasos, leer_entrada)
     maquina.ejecutar()
     return maquina
