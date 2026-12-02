@@ -1,12 +1,8 @@
 """
 cuadruplo.py - Un cuádruplo: (operador, izquierdo, derecho, resultado).
 
-Los campos son DIRECCIONES VIRTUALES (ver direcciones.py). Junto a cada
-cuádruplo se guarda una versión con nombres, solo para leerlo:
-
-    (+, 1001, 5000, 5001)    ->    (+, b, t1, t2)
-
-Operadores:
+Los campos son DIRECCIONES VIRTUALES (ver direcciones.py). Un campo que no se
+usa vale VACIO (None) y se imprime como _.
 
     + - * / > < != = neg       aritméticos, relacionales, asignación, menos unario
     (print,   _,         _, valor)       agrega un valor al renglón
@@ -22,36 +18,26 @@ Operadores:
     (END,     _,         _, _)           fin del programa
 """
 
+VACIO = None   # para los espacios del cuádruplo que no se usan
+
 
 class Cuadruplo:
-    """Una instrucción: con direcciones (lo que se ejecuta) y con nombres (para leerla)."""
+    """
+    operador:  la operación ('+', '=', 'GOTOF', 'PARAM', ...)
+    izquierdo: dirección del operando izquierdo
+    derecho:   dirección del operando derecho
+    resultado: dirección donde se guarda el resultado (o el destino de un salto)
+    """
 
-    def __init__(self, operador, izquierdo, derecho, resultado, legible):
+    def __init__(self, operador, izquierdo=VACIO, derecho=VACIO, resultado=VACIO):
         self.operador = operador
         self.izquierdo = izquierdo
         self.derecho = derecho
         self.resultado = resultado
-        self.legible = list(legible)
-
-    def como_tupla(self):
-        return (self.operador, self.izquierdo, self.derecho, self.resultado)
-
-    def como_tupla_legible(self):
-        return tuple(self.legible)
-
-    def rellenar(self, destino):
-        """Pone el destino de un salto que se generó pendiente."""
-        self.resultado = destino
-        self.legible[3] = destino
-
-    @staticmethod
-    def _texto(campos):
-        return "(" + ", ".join("_" if campo is None else str(campo) for campo in campos) + ")"
 
     def __str__(self):
-        return self._texto(self.como_tupla())
-
-    def texto_legible(self):
-        return self._texto(self.legible)
+        # (+, 1000, 1001, 5000)
+        campos = (self.operador, self.izquierdo, self.derecho, self.resultado)
+        return "(" + ", ".join("_" if campo is VACIO else str(campo) for campo in campos) + ")"
 
     __repr__ = __str__

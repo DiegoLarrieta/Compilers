@@ -86,11 +86,12 @@ class MaquinaVirtual:
                     return
             except ErrorEjecucion as error:
                 raise ErrorEjecucion(f"{error.mensaje}, en el cuádruplo {self.ip} "
-                                     f"{cuadruplo.texto_legible()}") from None
+                                     f"{cuadruplo}") from None
 
     def ejecutar_cuadruplo(self, cuadruplo):
         """Ejecuta UN cuádruplo y mueve el IP. Regresa False cuando llega a END."""
-        op, izq, der, res = cuadruplo.como_tupla()
+        op, izq, der, res = (cuadruplo.operador, cuadruplo.izquierdo,
+                             cuadruplo.derecho, cuadruplo.resultado)
 
         if op in OPERACIONES:
             a, b = self.leer(izq), self.leer(der)

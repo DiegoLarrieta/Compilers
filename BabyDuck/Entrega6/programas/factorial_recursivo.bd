@@ -1,0 +1,17 @@
+program factorial_recursivo;
+var n : int;
+
+int factorial(k : int) [
+    {
+        if (k < 2) {
+            return 1;
+        };
+        return k * factorial(k - 1);
+    }
+];
+
+main {
+    n = 5;
+    print("factorial de", n, "=", factorial(n));
+}
+end

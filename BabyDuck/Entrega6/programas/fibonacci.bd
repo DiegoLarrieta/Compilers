@@ -1,0 +1,30 @@
+program fibonacci;
+var n, i, a, b, siguiente : int;
+
+int fib(k : int) [
+    {
+        if (k < 2) {
+            return k;
+        };
+        return fib(k - 1) + fib(k - 2);
+    }
+];
+
+main {
+    n = 10;
+
+    print("Serie de Fibonacci con while:");
+    a = 0;
+    b = 1;
+    i = 0;
+    while (i < n) do {
+        print(a);
+        siguiente = a + b;
+        a = b;
+        b = siguiente;
+        i = i + 1;
+    };
+
+    print("fib(", n, ") recursivo =", fib(n));
+}
+end

@@ -1,0 +1,18 @@
+program fibonacci_read;
+var n : int;
+
+int fib(k : int) [
+    {
+        if (k < 2) {
+            return k;
+        };
+        return fib(k - 1) + fib(k - 2);
+    }
+];
+
+main {
+    print("Que numero de Fibonacci quieres?");
+    read(n);
+    print("fib(", n, ") =", fib(n));
+}
+end

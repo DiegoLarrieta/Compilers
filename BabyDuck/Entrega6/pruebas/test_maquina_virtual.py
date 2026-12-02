@@ -153,7 +153,7 @@ class PruebasErrores(unittest.TestCase):
         with self.assertRaises(ErrorEjecucion) as contexto:
             correr(programa("b = a + 1;"))
         self.assertIn("sin tener valor", str(contexto.exception))
-        self.assertIn("(+, a, 1, t1)", str(contexto.exception))
+        self.assertIn("(+, 1000, 8000, 5000)", str(contexto.exception))   # a + 1 -> t1
 
     def test_recursion_que_no_termina(self):
         funcion = "void sin_fin(n : int) [ { sin_fin(n + 1); } ];"

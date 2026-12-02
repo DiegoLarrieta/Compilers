@@ -14,6 +14,7 @@ from semantica.estructuras import Fila
 from semantica.direcciones import (BASES, CONSTANTE, GLOBAL, LETRERO, LOCAL, TAMANO, TEMPORAL,
                                    Direcciones, Segmento, segmento_y_tipo)
 from parser import compilar
+from pruebas.legible import legibles as nombres, texto as texto_de
 
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programas")
 VARIABLES = "var a, b, c, d : int; x, y : float;"
@@ -32,12 +33,13 @@ def compilar_y_revisar(codigo):
 
 def legibles(codigo):
     """Todos los cuádruplos del programa, con nombres."""
-    return [c.como_tupla_legible() for c in compilar_y_revisar(codigo).cuadruplos]
+    return nombres(compilar_y_revisar(codigo))
 
 
 def con_direcciones(codigo):
     """Todos los cuádruplos del programa, con direcciones."""
-    return [c.como_tupla() for c in compilar_y_revisar(codigo).cuadruplos]
+    return [(c.operador, c.izquierdo, c.derecho, c.resultado)
+            for c in compilar_y_revisar(codigo).cuadruplos]
 
 
 def main(cuerpo, extra=""):
@@ -243,7 +245,7 @@ class PruebasFunciones(unittest.TestCase):
         compilacion = compilar_y_revisar(
             "program p; var g : int; void f(n : int) [ { g = n; } ]; main { f(1); } end")
         self.assertEqual(compilacion.directorio.funciones["f"].inicio, 2)
-        self.assertEqual([c.como_tupla_legible() for c in compilacion.cuadruplos], [
+        self.assertEqual(nombres(compilacion), [
             ("GOTO", None, None, 4),
             ("=", "n", None, "g"),             # 2: inicio de f
             ("ENDFUNC", None, None, None),
@@ -278,7 +280,7 @@ class PruebasFunciones(unittest.TestCase):
         compilacion = compilar_y_revisar(leer("funciones.bd"))
         inicio = compilacion.directorio.funciones["cuenta"].inicio
         self.assertIn(("GOSUB", "cuenta", None, inicio),
-                      [c.como_tupla_legible() for c in compilacion.cuadruplos[inicio - 1:]])
+                      nombres(compilacion)[inicio - 1:])
 
     def test_int_se_puede_pasar_a_float(self):
         main("f(a);", extra="void f(r : float) [ { } ];")
@@ -318,7 +320,7 @@ class PruebasFunciones(unittest.TestCase):
 class PruebasProgramas(unittest.TestCase):
     def test_factorial(self):
         compilacion = compilar_y_revisar(leer("factorial.bd"))
-        texto = [c.texto_legible() for c in compilacion.cuadruplos]
+        texto = [texto_de(c) for c in nombres(compilacion)]
         self.assertEqual(texto[0], "(GOTO, _, _, 16)")   # +1 por el PRINTLN de saluda
         self.assertEqual(texto[5], "(GOTOF, t2, _, 12)")       # sale del while
         self.assertEqual(texto[10], "(GOTO, _, _, 4)")         # regresa a la condición

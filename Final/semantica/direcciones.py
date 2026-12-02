@@ -1,0 +1,83 @@
+# Asinga las direcciones de memoria
+
+from semantica.cubo_semantico import BOOL, FLOAT, INT
+from semantica.errores import ErrorSemantico
+
+LETRERO = "letrero"
+TAMANO = 1000
+
+GLOBAL = "global"
+LOCAL = "local"
+TEMPORAL = "temporal"
+CONSTANTE = "constante"
+
+# (segmento, tipo) -> dirección base
+BASES = {
+    (GLOBAL, INT): 1000, (GLOBAL, FLOAT): 2000,
+    (LOCAL, INT): 3000, (LOCAL, FLOAT): 4000,
+    (TEMPORAL, INT): 5000, (TEMPORAL, FLOAT): 6000, (TEMPORAL, BOOL): 7000,
+    (CONSTANTE, INT): 8000, (CONSTANTE, FLOAT): 9000, (CONSTANTE, LETRERO): 10000,
+}
+
+def segmento_y_tipo(direccion):
+    'Inverso de BASES: dada una dirección, ¿de qué segmento y tipo es?'
+    for (segmento,tipo), base in BASES.items():
+        if base <= direccion < base + TAMANO:
+            return segmento, tipo
+    raise ValueError(f"la dirección {direccion} no pertenece a ningún segmento")
+
+
+class Segmento:
+    'Contadores de UN segmento (uno por tipo). Reparte direcciones en orden.'
+
+    def __init__(self, nombre):
+        self.nombre = nombre
+        self.tipos = [tipo for (segmento, tipo) in BASES if segmento == nombre]
+        self.reiniciar()
+
+    def reiniciar(self):
+        self.usadas = {tipo: 0 for tipo in self.tipos}
+
+    def asignar(self, tipo):
+        """Regresa la siguiente dirección libre de ese tipo."""
+        if self.usadas[tipo] >= TAMANO:
+            raise ErrorSemantico(f"se acabó la memoria {self.nombre} para datos {tipo} "
+                                 f"(máximo {TAMANO})")
+        direccion = BASES[(self.nombre, tipo)] + self.usadas[tipo]
+        self.usadas[tipo] += 1
+        return direccion
+
+    def conteo(self):
+        """Cuántas direcciones de cada tipo se han usado (para ERA)."""
+        return dict(self.usadas)
+
+
+class Direcciones:
+    'Reparte las direcciones de un programa: cuatro segmentos y la tabla de constantes.'
+
+    def __init__(self):
+        self.globales = Segmento(GLOBAL)
+        self.locales = Segmento(LOCAL)
+        self.temporales = Segmento(TEMPORAL)
+        self.constantes = Segmento(CONSTANTE)
+        self.tabla_constantes = TablaConstantes()
+
+    def variable(self, tipo, es_global):
+        """Dirección para una variable o parámetro recién declarado."""
+        return (self.globales if es_global else self.locales).asignar(tipo)
+
+    def temporal(self, tipo):
+        return self.temporales.asignar(tipo)
+
+    def constante(self, valor, tipo):
+        """Dirección de una constante. Si el valor ya existía, se reutiliza."""
+        direccion = self.tabla_constantes.buscar(valor, tipo)
+        if direccion is None:
+            direccion = self.constantes.asignar(tipo)
+            self.tabla_constantes.agregar(valor, tipo, direccion)
+        return direccion
+
+    def nuevo_alcance(self):
+        """Empieza una función (o main): locales y temporales vuelven a cero."""
+        self.locales.reiniciar()
+        self.temporales.reiniciar()

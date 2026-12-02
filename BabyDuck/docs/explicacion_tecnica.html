@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>BabyDuck · Explicación técnica</title>
+<style>
+@page { size: letter; margin: 16mm 18mm 18mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 10.8pt/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1a1f29; }
+h1 { font-size: 26pt; margin: 0 0 4mm; color: #0b2a6b; letter-spacing: -.01em; }
+h2 { font-size: 16pt; color: #0b2a6b; margin: 9mm 0 3mm; padding-top: 2mm; border-top: 2pt solid #0b2a6b; page-break-after: avoid; }
+h3 { font-size: 12pt; margin: 5mm 0 2mm; page-break-after: avoid; }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; }
+code { font: 9pt Menlo, "Courier New", monospace; background: #eef1f6; padding: 0 1.2mm; border-radius: 1mm; }
+pre { font: 8.4pt/1.42 Menlo, "Courier New", monospace; background: #f4f6fa; border: .6pt solid #c9d0dc; border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 0 0 3.5mm; white-space: pre-wrap; page-break-inside: avoid; }
+pre code { background: none; padding: 0; font: inherit; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 3.5mm; font-size: 9.8pt; page-break-inside: avoid; }
+th, td { border: .6pt solid #c9d0dc; padding: 1.3mm 2mm; text-align: left; vertical-align: top; }
+th { background: #e8edf6; font-weight: 600; }
+.portada { page-break-after: always; padding-top: 14mm; }
+.portada .sub { font-size: 14pt; color: #4a5568; margin-bottom: 14mm; }
+.portada .meta { font-size: 11pt; color: #4a5568; }
+.indice { columns: 2; column-gap: 10mm; font-size: 10.5pt; }
+.indice li { break-inside: avoid; }
+.guion { border-left: 3pt solid #2b59d9; background: #eef3ff; padding: 2.5mm 4mm; margin: 0 0 3.5mm; border-radius: 0 2mm 2mm 0; page-break-inside: avoid; }
+.guion b.et { display: block; font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; color: #2b59d9; margin-bottom: 1mm; }
+.guion p:last-child { margin-bottom: 0; }
+.demo { border-left: 3pt solid #1c7c52; background: #eaf6ef; padding: 2.5mm 4mm; margin: 0 0 3.5mm; border-radius: 0 2mm 2mm 0; page-break-inside: avoid; }
+.demo b.et { display: block; font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; color: #1c7c52; margin-bottom: 1mm; }
+.demo p:last-child { margin-bottom: 0; }
+.pregs { border: .8pt solid #d9a23a; border-radius: 2mm; margin: 2mm 0 5mm; }
+.pregs > b.et { display: block; background: #fbefd9; color: #8a5a00; font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; padding: 1.6mm 4mm; border-radius: 2mm 2mm 0 0; }
+.p { padding: 2.2mm 4mm; border-top: .5pt solid #eedcb6; page-break-inside: avoid; }
+.p .q { font-weight: 700; margin-bottom: 1mm; }
+.p .q::before { content: "P: "; color: #b07400; }
+.p .r::before { content: "R: "; font-weight: 700; color: #1c7c52; }
+.p .r { margin: 0; }
+.p .r + .r::before { content: ""; }
+.ojo { border: .8pt dashed #b8362f; background: #fdf1f0; border-radius: 2mm; padding: 2.2mm 4mm; margin: 0 0 3.5mm; page-break-inside: avoid; }
+.ojo b.et { color: #b8362f; font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; display: block; margin-bottom: 1mm; }
+.salto { page-break-before: always; }
+.small { font-size: 9.4pt; color: #4a5568; }
+</style>
+</head>
+<body>
+
+<!-- ================================================================ PORTADA -->
+<section class="portada">
+  <h1>BabyDuck<br>Explicación técnica</h1>
+  <p class="sub">Guion para explicar el compilador de principio a fin, con las preguntas que pueden salir en cada parte</p>
+  <p class="meta">TC3002B · Desarrollo de aplicaciones avanzadas de ciencias computacionales (Compiladores)<br>
+  Código: <code>BabyDuck/Entrega6</code> · Python 3 + PLY 3.11 · 173 pruebas</p>
+  <h3 style="margin-top:16mm">Cómo leer este documento</h3>
+  <ul>
+    <li>Está en el <strong>orden en que vas a enseñar el código</strong>: primero el panorama, luego <code>main.py</code>, <code>lexer.py</code>, <code>parser.py</code>, la semántica, la memoria, los cuádruplos, la máquina virtual y al final la demostración.</li>
+    <li><span style="color:#2b59d9;font-weight:700">Recuadros azules (Guion):</span> lo que dices en voz alta, con tus palabras.</li>
+    <li><span style="color:#8a5a00;font-weight:700">Recuadros ámbar (Preguntas):</span> lo que te pueden preguntar <em>justo en esa parte</em>, con la respuesta.</li>
+    <li><span style="color:#1c7c52;font-weight:700">Recuadros verdes (Demostración):</span> qué abrir o correr en la computadora.</li>
+    <li><span style="color:#b8362f;font-weight:700">Recuadros rojos (Ojo):</span> trampas comunes; lo que <strong>no</strong> debes decir.</li>
+  </ul>
+  <h3>Contenido</h3>
+  <ol class="indice">
+    <li>La historia en 1 minuto</li>
+    <li>Características (la hoja)</li>
+    <li>El mapa del proyecto y el orden</li>
+    <li>main.py: la puerta de entrada</li>
+    <li>lexer.py: de texto a tokens</li>
+    <li>parser.py: la gramática y LALR</li>
+    <li>Puntos neurálgicos</li>
+    <li>Semántica: directorio y cubo</li>
+    <li>Memoria: direcciones virtuales</li>
+    <li>Generador: cuádruplos</li>
+    <li>if, while y saltos</li>
+    <li>Funciones, return y recursión</li>
+    <li>Máquina virtual</li>
+    <li>Errores</li>
+    <li>Pruebas y regresión</li>
+    <li>Demostración en vivo (Fibonacci y más)</li>
+    <li>Cierre y preguntas sueltas</li>
+  </ol>
+</section>
+
+<!-- ================================================================ 1 -->
+<h2>1. La historia en 1 minuto</h2>
+<div class="guion"><b class="et">Guion · apertura</b>
+<p>"BabyDuck es un lenguaje pequeño e imperativo: tiene variables <code>int</code> y <code>float</code>, asignaciones, <code>if/else</code>, <code>while</code>, <code>print</code>, <code>read</code> y funciones <code>void</code>, <code>int</code> y <code>float</code> con parámetros y recursión.</p>
+<p>Yo construí su <strong>compilador</strong> y su <strong>máquina virtual</strong> en Python con la librería PLY. El compilador lee un archivo <code>.bd</code> y lo pasa por tres revisiones. Primero el <strong>lexer</strong> lo parte en tokens, las palabras del lenguaje, y si encuentra un carácter que no existe marca error léxico. Después el <strong>parser</strong> revisa que esos tokens vengan en un orden válido según la gramática, o sea, que esté <strong>bien escrito</strong>. Y mientras el parser va reconociendo cada parte, se hace el análisis <strong>semántico</strong>: revisa que <strong>tenga sentido</strong>, que las variables existan y que los tipos sean compatibles. Al mismo tiempo lo traduce a <strong>cuádruplos</strong>, que es un código intermedio de instrucciones simples. Después la máquina virtual ejecuta esos cuádruplos usando una memoria organizada por <strong>direcciones virtuales</strong>.</p>
+<p>Todo pasa en <strong>una sola pasada</strong>: el parser va pidiendo tokens al lexer y, cada vez que reconoce una parte del programa, ejecuta un punto neurálgico que llena las tablas y genera los cuádruplos. Lo voy a enseñar en ese mismo orden en que viaja un programa."</p>
+</div>
+
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es un compilador?</div><p class="r">Un programa que traduce un programa de un lenguaje fuente a otro lenguaje destino, y que reporta los errores si el programa no es válido. El mío traduce BabyDuck a cuádruplos, y una máquina virtual los ejecuta.</p></div>
+<div class="p"><div class="q">¿Entonces es compilador o intérprete?</div><p class="r">Las dos cosas, como Python o Java: <strong>compila</strong> todo el programa a código intermedio (cuádruplos) y luego una <strong>máquina virtual</strong> lo interpreta. Si hay un error de compilación, no se ejecuta nada.</p></div>
+<div class="p"><div class="q">¿Por qué BabyDuck es un lenguaje imperativo?</div><p class="r">Porque el programa es una secuencia de órdenes que cambian el estado (los valores de las variables) paso a paso. Dices <em>cómo</em> hacerlo: asigna, repite, decide, imprime.</p></div>
+<div class="p"><div class="q">¿Por qué Python?</div><p class="r">Porque todo el proyecto queda en un solo lenguaje: el lexer, el parser, las tablas, el cubo, el generador y la máquina virtual. Python ya trae diccionarios y listas, que es justo lo que necesito para tablas de símbolos y pilas, y es rápido para probar y depurar. No necesito velocidad extrema: los programas de BabyDuck son chicos.</p></div>
+<div class="p"><div class="q">¿Por qué PLY y no ANTLR, bison u otra?</div><p class="r">PLY es <strong>lex y yacc para Python</strong>. Me deja escribir los tokens como expresiones regulares y la gramática como reglas, y él genera el analizador. Lo importante es que la acción semántica (el punto neurálgico) la escribo <strong>en Python, dentro de la misma regla</strong>, así que no tengo que conectar dos lenguajes ni generar código de otra herramienta. Además, la teoría del curso (LALR, shift/reduce) es exactamente lo que hace yacc. En la Tarea 2 también probé flex/bison, goyacc y ANTLR, así que conozco las alternativas.</p></div>
+</div>
+
+<!-- ================================================================ 2 -->
+<h2>2. Características (la hoja)</h2>
+<p>Si te dan una hoja para llenar o te piden "dime las características", esta es la tabla:</p>
+<table>
+<tr><th style="width:32%">Característica</th><th>BabyDuck</th></tr>
+<tr><td>Lenguaje de implementación</td><td>Python 3</td></tr>
+<tr><td>Herramienta</td><td>PLY 3.11 (<code>ply.lex</code> para el léxico, <code>ply.yacc</code> para el sintáctico)</td></tr>
+<tr><td>Tipo de parser</td><td><strong>LALR(1)</strong>, ascendente (bottom-up), dirigido por tabla, con una pila</td></tr>
+<tr><td>Pasadas</td><td>Una. Léxico, sintáctico, semántico y generación van intercalados</td></tr>
+<tr><td>Código intermedio</td><td>Cuádruplos <code>(operador, izquierdo, derecho, resultado)</code></td></tr>
+<tr><td>Tipos</td><td><code>int</code>, <code>float</code>. <code>bool</code> solo existe en temporales (resultado de <code>&gt; &lt; !=</code>). Letreros (strings) solo dentro de <code>print</code></td></tr>
+<tr><td>Estatutos</td><td>asignación, <code>if</code>/<code>else</code>, <code>while … do</code>, <code>print</code>, <code>read</code>, llamada, <code>return</code></td></tr>
+<tr><td>Operadores</td><td><code>+ - * /</code>, <code>&gt; &lt; !=</code>, menos unario, paréntesis</td></tr>
+<tr><td>Funciones</td><td><code>void</code>, <code>int</code>, <code>float</code>; parámetros por valor; variables locales; recursión</td></tr>
+<tr><td>Alcances</td><td>Global y local (de cada función). Se busca primero en local y luego en global</td></tr>
+<tr><td>Revisión de tipos</td><td>Cubo semántico: (operador, tipo izq, tipo der) → tipo o error</td></tr>
+<tr><td>Memoria</td><td>Direcciones virtuales por segmento y tipo: global 1000–2999, local 3000–4999, temporal 5000–7999, constante 8000–10999</td></tr>
+<tr><td>Ejecución</td><td>Máquina virtual en Python con apuntador (IP) y pila de registros de activación</td></tr>
+<tr><td>Errores</td><td>Léxicos, sintácticos, semánticos y de ejecución, todos con línea</td></tr>
+<tr><td>Pruebas</td><td>173 pruebas automáticas con <code>unittest</code> + programas de ejemplo</td></tr>
+</table>
+
+<!-- ================================================================ 3 -->
+<h2>3. El mapa del proyecto y el orden</h2>
+<div class="guion"><b class="et">Guion · el mapa</b>
+<p>"Separé el proyecto por fases. Arriba están las dos que hace PLY: <code>lexer.py</code> y <code>parser.py</code>. En <code>semantica/</code> está todo lo que el parser usa en sus puntos neurálgicos, y en <code>maquina_virtual/</code> está la ejecución. El que conecta todo es <code>main.py</code>. Lo voy a recorrer en el orden en que viaja un programa."</p>
+</div>
+<pre>Entrega6/
+├── main.py                  ← empieza aquí: compila y ejecuta un .bd
+├── lexer.py                 1. texto → tokens (expresiones regulares)
+├── parser.py                2. tokens → gramática + puntos neurálgicos
+├── semantica/               3. lo que se hace en cada punto neurálgico
+│   ├── directorio.py           directorio de funciones (alcances, firmas, recursos)
+│   ├── tablas.py               tabla de variables y tabla de constantes
+│   ├── cubo_semantico.py       qué tipo da cada operación (o error)
+│   ├── direcciones.py          direcciones virtuales (1000, 3000, 5000…)
+│   ├── generador.py            pilas y generación de cuádruplos
+│   ├── cuadruplo.py            qué es un cuádruplo
+│   ├── estructuras.py          Pila y Fila
+│   └── errores.py              los 4 tipos de error
+├── maquina_virtual/         4. ejecuta los cuádruplos
+│   ├── maquina.py              el ciclo: lee el cuádruplo, lo hace, avanza
+│   └── memoria.py              memoria de ejecución y registros de activación
+├── programas/               programas .bd (válidos y con errores)
+└── pruebas/                 pruebas automáticas (unittest)</pre>
+<p><strong>El orden para enseñarlo:</strong> main → lexer → parser → directorio/tablas → cubo → direcciones → generador → máquina → pruebas → demostración.</p>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Por qué lo separaste en tantos archivos?</div><p class="r">Porque cada archivo hace una sola cosa, igual que cada fase del compilador. Si algo falla en tipos, sé que es el cubo; si falla la memoria, es <code>memoria.py</code>. También me deja probar cada parte por separado.</p></div>
+<div class="p"><div class="q">¿Cuántas pasadas hace tu compilador?</div><p class="r">Una. No primero tokenizo todo y luego parseo: el parser pide los tokens de uno en uno y, mientras reconoce, va haciendo semántica y cuádruplos. Lo único que se completa "después" son los destinos de los saltos, que se rellenan cuando ya se conocen (backpatching), pero eso pasa dentro de la misma pasada.</p></div>
+</div>
+
+<!-- ================================================================ 4 -->
+<h2>4. main.py: la puerta de entrada</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"<code>main.py</code> es lo que corro desde la terminal. Lee el archivo, llama a <code>compilar()</code>, y si no hubo errores crea la máquina virtual y la ejecuta. También tiene opciones para enseñar lo que hay por dentro: los cuádruplos, las tablas, la traza de las pilas y la memoria al final."</p>
+</div>
+<pre>python main.py programas/factorial.bd                 # compila y ejecuta
+python main.py programas/factorial.bd --cuadruplos    # + constantes y cuádruplos
+python main.py programas/factorial.bd --tablas        # + directorio con direcciones
+python main.py programas/factorial.bd --traza         # + las pilas paso a paso
+python main.py programas/factorial.bd --memoria       # + la memoria al terminar</pre>
+<p>Lo clave es que atrapa <strong>un solo</strong> tipo de error, <code>ErrorBabyDuck</code>, porque los cuatro errores (léxico, sintáctico, semántico y de ejecución) heredan de esa clase.</p>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué pasa si el programa tiene un error?</div><p class="r">La fase que lo detecta lanza su excepción con mensaje y línea, <code>main.py</code> la atrapa, la imprime y termina. Si el error es de compilación, la máquina virtual nunca arranca.</p></div>
+<div class="p"><div class="q">¿Qué regresa <code>compilar()</code>?</div><p class="r">Un objeto <code>Compilacion</code> con el directorio de funciones, las direcciones (con la tabla de constantes) y la lista de cuádruplos. Es exactamente lo que necesita la máquina virtual.</p></div>
+</div>
+
+<!-- ================================================================ 5 -->
+<h2>5. lexer.py: de texto a tokens</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"El análisis léxico convierte el texto, carácter por carácter, en <strong>tokens</strong>, que son las 'palabras' del lenguaje. Por ejemplo <code>x = 5;</code> se vuelve <code>ID ASSIGN CTE_INT SEMICOLON</code>.</p>
+<p>Con PLY solo escribo las <strong>reglas</strong>: una lista <code>tokens</code> con los nombres y una expresión regular por token. PLY junta todas esas regex y arma el autómata que las reconoce. Eso lo hace <code>construir_lexer()</code> con <code>lex.lex()</code>."</p>
+</div>
+<h3>Las piezas, en el orden del archivo</h3>
+<ol>
+<li><strong><code>palabras_reservadas</code></strong>: diccionario <code>"while" → "WHILE"</code>, etc. No tienen regex propia porque se ven igual que un ID.</li>
+<li><strong><code>tokens</code></strong>: la lista de todos los nombres de token, <code>+ list(palabras_reservadas.values())</code>. Esa suma <strong>une</strong> las dos listas, para que una palabra nueva solo se agregue en el diccionario.</li>
+<li><strong>Tokens sencillos</strong> como variables: <code>t_PLUS = r"\+"</code>, <code>t_NE = r"!="</code>…</li>
+<li><strong><code>t_ignore</code></strong>: espacios y tabuladores, que no generan token.</li>
+<li><strong>Tokens con acción</strong> como funciones: <code>t_CTE_FLOAT</code>, <code>t_CTE_INT</code>, <code>t_CTE_STRING</code>, <code>t_ID</code>. Son funciones porque además <strong>convierten el valor</strong>: <code>"5"</code> → <code>5</code>; al letrero le quitan las comillas.</li>
+<li><strong><code>t_newline</code></strong>: no genera token, solo cuenta líneas para los mensajes de error.</li>
+<li><strong><code>t_error</code></strong>: si un carácter no coincide con nada, como <code>$</code>, lanza <code>ErrorLexico</code>.</li>
+</ol>
+<pre>def t_CTE_FLOAT(t):
+    r"\d+\.\d+"                 # uno o más dígitos, punto, uno o más dígitos
+    t.value = float(t.value)
+    return t
+
+def t_ID(t):
+    r"[A-Za-z_][A-Za-z0-9_]*"   # letra o _, y luego letras, dígitos o _
+    t.type = palabras_reservadas.get(t.value, "ID")   # ¿es reservada?
+    return t</pre>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es un token?</div><p class="r">La unidad mínima con significado: una palabra del lenguaje. Tiene un <strong>tipo</strong> (<code>ID</code>, <code>CTE_INT</code>, <code>PLUS</code>), un <strong>valor</strong> (<code>x</code>, <code>5</code>, <code>+</code>) y su <strong>línea</strong>.</p></div>
+<div class="p"><div class="q">¿Por qué los nombres empiezan con <code>t_</code>?</div><p class="r">Es la convención de PLY: así reconoce cuáles son reglas de tokens. Lo que va después de <code>t_</code> tiene que coincidir con un nombre de la lista <code>tokens</code>. En el parser pasa igual con <code>p_</code>.</p></div>
+<div class="p"><div class="q">¿Cómo distingues <code>while</code> de una variable llamada <code>whilex</code>?</div><p class="r">Las dos entran por la regex de ID. Luego <code>t_ID</code> busca el texto completo en <code>palabras_reservadas</code>: <code>while</code> está y su tipo cambia a <code>WHILE</code>; <code>whilex</code> no está y se queda como <code>ID</code>. Como la regex toma la palabra más larga posible, <code>whilex</code> nunca se parte en <code>while</code> + <code>x</code>.</p></div>
+<div class="p"><div class="q">¿Por qué <code>t_CTE_FLOAT</code> va antes que <code>t_CTE_INT</code>?</div><p class="r">PLY prueba las reglas que son <strong>funciones</strong> en el orden en que están escritas. Si <code>CTE_INT</code> fuera primero, en <code>3.14</code> se comería el <code>3</code> y dejaría <code>.14</code> suelto. Las que son <strong>variables</strong> las ordena de la regex más larga a la más corta; por eso <code>!=</code> gana sobre <code>=</code>.</p></div>
+<div class="p"><div class="q">¿Qué significa <code>"[^"\n]*"</code>?</div><p class="r">Comilla, luego cualquier cantidad de caracteres que <strong>no</strong> sean comilla ni salto de línea, y otra comilla. Es un letrero en una sola línea.</p></div>
+<div class="p"><div class="q">¿El lexer corre todo primero y luego el parser?</div><p class="r">No. El parser le pide un token a la vez (<code>token()</code>) conforme lo necesita. Van intercalados.</p></div>
+<div class="p"><div class="q">¿Qué relación tiene esto con autómatas?</div><p class="r">Cada regex describe un lenguaje regular, y todo lenguaje regular se reconoce con un autómata finito. PLY junta las regex en una sola y usa el motor de regex de Python, que hace ese reconocimiento.</p></div>
+</div>
+
+<!-- ================================================================ 6 -->
+<h2>6. parser.py: la gramática y LALR</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"El análisis sintáctico revisa que los tokens vengan en un <strong>orden válido</strong>, según la gramática. Cada regla de la gramática la escribo en el docstring de una función <code>p_</code>. PLY lee todas, arma una <strong>tabla LALR</strong> con <code>yacc.yacc()</code>, y con esa tabla y una pila analiza el programa.</p>
+<p>Mi parser es <strong>ascendente</strong>, bottom-up: empieza por los tokens y los va juntando en reglas cada vez más grandes, hasta llegar a <code>programa</code>. Cada vez que junta una regla completa, eso se llama <strong>reducir</strong>, y en ese momento se ejecuta el código de su función <code>p_</code>. Ese código es el punto neurálgico."</p>
+</div>
+<h3>Cómo se escribe una regla</h3>
+<pre>def p_asignacion(p):
+    'asignacion : destino_asignacion expresion SEMICOLON'
+    #              p[1]               p[2]      p[3]
+    generador.generar_asignacion(p.lineno(3))</pre>
+<ul>
+<li>El <strong>docstring</strong> es la regla. Con varias opciones se usan <code>'''</code> y <code>|</code>, en varias líneas.</li>
+<li><code>p[1]</code>, <code>p[2]</code>… son las piezas en orden; <code>p[0]</code> es lo que la regla "regresa" a la regla de arriba.</li>
+<li><code>p.lineno(n)</code> es el renglón del token <code>n</code> (sirve para los errores).</li>
+<li><code>start = "programa"</code> dice cuál es la regla raíz.</li>
+<li><code>p_error</code> se llama cuando un token no encaja: lanza <code>ErrorSintactico</code>.</li>
+</ul>
+<h3>Repeticiones = recursión en la gramática</h3>
+<pre>lista_ids : ID COMMA lista_ids     ← la flecha de ciclo del diagrama
+          | ID                     ← la salida del ciclo
+vacio     :                        ← "nada" (para partes opcionales)</pre>
+<h3>Precedencia por niveles</h3>
+<pre>expresion : exp | exp &gt; exp | exp &lt; exp | exp != exp    (comparaciones, lo último)
+exp       : termino | exp + termino | exp - termino     (+ y -)
+termino   : factor  | termino * factor | termino / factor (* y /, lo primero)
+factor    : ( expresion ) | operando | - operando</pre>
+<p>Lo que está más abajo se reduce antes, por eso <code>*</code> se hace antes que <code>+</code>. Y como las reglas son recursivas por la izquierda (<code>exp + termino</code>), <code>a - b - c</code> se agrupa como <code>(a - b) - c</code>.</p>
+<h3>Cómo trabaja LALR en un ejemplo: <code>a, b :</code></h3>
+<table>
+<tr><th>Pila</th><th>Siguiente token</th><th>Acción</th></tr>
+<tr><td><code>ID(a)</code></td><td><code>,</code></td><td>viene coma → la lista sigue → <strong>shift</strong></td></tr>
+<tr><td><code>ID , </code></td><td><code>b</code></td><td><strong>shift</strong></td></tr>
+<tr><td><code>ID , ID</code></td><td><code>:</code></td><td>ya no viene coma → <code>ID</code> → <code>lista_ids</code> → <strong>reduce</strong></td></tr>
+<tr><td><code>ID , lista_ids</code></td><td><code>:</code></td><td>completa la regla recursiva → <strong>reduce</strong></td></tr>
+<tr><td><code>lista_ids</code></td><td><code>:</code></td><td>listo</td></tr>
+</table>
+
+<div class="ojo"><b class="et">Ojo</b>
+<p>Tu parser <strong>NO es top-down</strong>. Si te preguntan "¿por qué lo hiciste top-down?", corrige con calma: "En realidad es bottom-up, porque PLY genera un parser LALR. Le explico por qué escogí eso…"</p>
+</div>
+
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Tu parser es top-down o bottom-up?</div><p class="r"><strong>Bottom-up</strong> (ascendente). PLY genera un parser LALR(1): lee de izquierda a derecha, mete tokens a una pila (shift) y, cuando lo de arriba de la pila forma una regla completa, la reduce (reduce).</p></div>
+<div class="p"><div class="q">¿Por qué no lo hiciste top-down?</div><p class="r">Por tres razones. (1) Un parser descendente LL <strong>no acepta recursión por la izquierda</strong>: tendría que reescribir la gramática de expresiones y factorizarla, y queda menos clara. (2) LALR acepta <strong>más gramáticas</strong> que LL(1). (3) Con PLY la tabla la genera la herramienta, así que no programo el parser a mano y me concentro en la semántica. A cambio, solo puedo actuar al terminar una regla, y eso lo resuelvo partiendo reglas.</p></div>
+<div class="p"><div class="q">¿Qué es LALR(1)?</div><p class="r"><strong>Look-Ahead LR</strong> con 1 token de anticipación. L: lee de izquierda a derecha. R: construye la derivación más a la derecha, al revés (por eso es ascendente). (1): para decidir entre shift y reduce mira solo el siguiente token. Es una versión compacta del LR(1): junta estados parecidos y la tabla queda mucho más chica, casi con el mismo poder. Es lo que usan yacc, bison y PLY.</p></div>
+<div class="p"><div class="q">¿Es recursivo?</div><p class="r">El <strong>parser no</strong>: no es descendente recursivo, es dirigido por una tabla con una pila. La <strong>gramática sí</strong> tiene reglas recursivas, como <code>lista_ids</code> o <code>exp : exp + termino</code>, para expresar repeticiones.</p></div>
+<div class="p"><div class="q">¿Qué es shift y qué es reduce?</div><p class="r">Shift: meter el siguiente token a la pila porque todavía no se completa ninguna regla. Reduce: lo que está arriba de la pila ya es el lado derecho de una regla; se saca y se reemplaza por el lado izquierdo. En cada reduce corre la función <code>p_</code>.</p></div>
+<div class="p"><div class="q">¿Tuviste conflictos shift/reduce?</div><p class="r">No: PLY no reporta ningún conflicto al construir la tabla. La gramática está escrita por niveles (expresión, exp, término, factor) y el <code>else</code> es una regla opcional (<code>parte_else</code>) dentro de un <code>if</code> que termina en <code>;</code>, así que la ambigüedad clásica del <code>if-else</code> no aparece. Por eso tampoco necesité la tabla <code>precedence</code> de PLY.</p></div>
+<div class="p"><div class="q">¿Cómo manejas la precedencia de operadores?</div><p class="r">Con niveles en la gramática: <code>expresion</code> (relacionales) → <code>exp</code> (+ −) → <code>termino</code> (* /) → <code>factor</code>. El nivel más bajo se reduce primero, por eso <code>*</code> se calcula antes que <code>+</code>. Los paréntesis vuelven a empezar desde <code>expresion</code>.</p></div>
+<div class="p"><div class="q">¿Por qué la regla de una función usa <code>'''</code>?</div><p class="r">Porque la regla tiene varias opciones con <code>|</code> en varias líneas, y en Python un string de varias líneas va entre comillas triples.</p></div>
+<div class="p"><div class="q">¿Qué pasa con un error de sintaxis?</div><p class="r">Cuando el siguiente token no tiene acción en la tabla, PLY llama a <code>p_error</code>, que lanza <code>ErrorSintactico</code> con el token y su línea. Ej.: <code>a = 5 + ;</code> → "no se esperaba ';' (token SEMICOLON)". Si el archivo se acaba antes, el token es <code>None</code> y el mensaje dice que falta <code>end</code>.</p></div>
+</div>
+
+<!-- ================================================================ 7 -->
+<h2>7. Puntos neurálgicos</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"La gramática sola solo dice 'está bien escrito o no'. Un <strong>punto neurálgico</strong> es la <strong>acción que se ejecuta cuando el parser termina de reconocer una parte</strong>: ahí anoto en el directorio, reviso tipos o genero un cuádruplo. En PLY viven dentro de las funciones <code>p_</code>, y los numeré en el documento y en un comentario arriba de <code>parser.py</code>: los <strong>S</strong> son semántica y los números son generación de cuádruplos."</p>
+</div>
+<h3>El truco: partir reglas para actuar a la mitad</h3>
+<p>Como es bottom-up, la función de una regla corre <strong>hasta el final</strong> de la regla. Cuando necesito actuar a la mitad, parto la regla en una regla auxiliar que termina justo ahí:</p>
+<table>
+<tr><th>Regla auxiliar</th><th>Termina en</th><th>Qué hace en ese momento</th></tr>
+<tr><td><code>inicio_programa : PROGRAM ID</code></td><td>el nombre</td><td>crea el alcance global y genera <code>GOTO main</code> pendiente</td></tr>
+<tr><td><code>nombre_funcion : tipo ID | VOID ID</code></td><td>el nombre</td><td>da de alta la función y cambia al alcance local, <strong>antes</strong> de leer sus parámetros</td></tr>
+<tr><td><code>destino_asignacion : ID ASSIGN</code></td><td>el <code>=</code></td><td>revisa que exista la variable y la mete a las pilas, <strong>antes</strong> de la expresión</td></tr>
+<tr><td><code>condicion_if : IF ( expresion )</code></td><td>el <code>)</code></td><td>genera el <code>GOTOF</code>, <strong>antes</strong> del cuerpo</td></tr>
+<tr><td><code>inicio_else : ELSE</code></td><td>el <code>else</code></td><td>genera <code>GOTO</code> y rellena el <code>GOTOF</code></td></tr>
+<tr><td><code>inicio_while : WHILE</code></td><td>el <code>while</code></td><td>guarda dónde empieza la condición</td></tr>
+<tr><td><code>inicio_llamada : ID (</code></td><td>el <code>(</code></td><td>revisa que exista la función y genera <code>ERA</code></td></tr>
+</table>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es un punto neurálgico?</div><p class="r">Una acción semántica que se ejecuta en un momento exacto del análisis, cuando el parser reconoce una parte de la gramática. Ahí se llena el directorio, se revisan tipos o se generan cuádruplos.</p></div>
+<div class="p"><div class="q">¿Por qué PLY solo te deja actuar al final de una regla?</div><p class="r">Porque es bottom-up: hasta que tiene completo el lado derecho de una regla no sabe que esa regla aplica. Recién en el reduce sabe qué reconoció, y ahí ejecuta la función.</p></div>
+<div class="p"><div class="q">¿Por qué tienes <code>parte_else</code> e <code>inicio_else</code>?</div><p class="r"><code>parte_else</code> solo agrupa "hay else o no hay" (<code>inicio_else body | vacio</code>). <code>inicio_else</code> existe solo para tener un punto neurálgico justo al leer la palabra <code>else</code>. El orden en que están escritas en el archivo no importa: PLY lee todas las reglas juntas.</p></div>
+<div class="p"><div class="q">¿Por qué <code>p.lineno(8)</code> en <code>p_funcion</code>?</div><p class="r">Porque la pieza 8 es el <code>;</code> final de la función. El error "la función es int y no tiene return" se marca donde termina la función. Además, <code>lineno</code> solo funciona con tokens; para una pieza que es regla regresa 0.</p></div>
+</div>
+
+<!-- ================================================================ 8 -->
+<h2>8. Semántica: directorio de funciones y cubo semántico</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"El análisis semántico revisa que el programa <strong>tenga sentido</strong>. Para eso necesito saber qué existe: el <strong>directorio de funciones</strong>. Tiene una entrada para el programa (las globales) y una por cada función, con su tipo de regreso, sus parámetros, su tabla de variables, el cuádruplo donde empieza y cuánta memoria usa.</p>
+<p>Y para los tipos uso el <strong>cubo semántico</strong>: una tabla que dice, para cada operador y par de tipos, qué tipo resulta o si es error."</p>
+</div>
+<pre>$ python main.py programas/factorial_recursivo.bd --tablas
+[global] programa 'factorial_recursivo'
+    recursos: global int=2 | temporal int=1 | constante int=3 letrero=2
+    n            int      1000  variable
+[función] int factorial(int)  inicia en el cuádruplo 2
+    regresa su valor en la global 1001
+    recursos: local int=1 | temporal int=3 bool=1
+    k            int      3000  parámetro</pre>
+<h3>El cubo, resumido</h3>
+<table>
+<tr><th>Operación</th><th>int, int</th><th>int, float / float, int</th><th>float, float</th><th>con bool</th></tr>
+<tr><td><code>+ - *</code></td><td>int</td><td>float</td><td>float</td><td>error</td></tr>
+<tr><td><code>/</code></td><td>int (división entera)</td><td>float</td><td>float</td><td>error</td></tr>
+<tr><td><code>&gt; &lt; !=</code></td><td>bool</td><td>bool</td><td>bool</td><td>error</td></tr>
+<tr><td><code>=</code></td><td colspan="4">se puede asignar int a float (se convierte), pero no float a int</td></tr>
+</table>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es el directorio de funciones?</div><p class="r">La tabla de símbolos del compilador. Guarda el programa y cada función con su tipo, parámetros (la firma), tabla de variables (nombre, tipo, dirección), dónde empieza su código y sus recursos (cuántas variables de cada tipo usa, para que la máquina aparte memoria exacta).</p></div>
+<div class="p"><div class="q">¿Cómo manejas los alcances?</div><p class="r">Hay un alcance actual. Al leer el nombre de una función cambio al alcance de esa función; al terminarla regreso al global. Para buscar una variable miro primero en el alcance actual y luego en el global. Así una local puede tener el mismo nombre que una global y "le gana".</p></div>
+<div class="p"><div class="q">¿Qué es el cubo semántico y por qué "cubo"?</div><p class="r">Es una tabla de tres dimensiones: operador × tipo izquierdo × tipo derecho → tipo resultado. Por eso se le dice cubo. En código es un diccionario. Antes de generar cualquier operación pregunto al cubo; si dice error, lanzo error semántico.</p></div>
+<div class="p"><div class="q">¿Por qué no hay variables bool?</div><p class="r">Porque BabyDuck no tiene el tipo bool para declarar. El bool solo existe como resultado de una comparación, en un temporal, y se usa en el <code>GOTOF</code> de un <code>if</code> o un <code>while</code>. Por eso la condición tiene que ser bool: <code>if (5)</code> es error.</p></div>
+<div class="p"><div class="q">¿Qué errores semánticos detectas?</div><p class="r">Variable o función no declarada, variable/función/parámetro repetido, tipos incompatibles en una operación o asignación, condición que no es bool, número o tipo de argumentos incorrecto, <code>return</code> en una función void o en main, tipo de return incorrecto, función int/float sin return y función void usada en una expresión.</p></div>
+</div>
+
+<!-- ================================================================ 9 -->
+<h2>9. Memoria: direcciones virtuales</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"En lugar de nombres, a cada variable, temporal y constante le asigno una <strong>dirección virtual</strong>, que es un número. El rango del número dice dos cosas: <strong>en qué segmento</strong> vive y <strong>de qué tipo</strong> es. Así la máquina virtual no busca nombres: con una resta sabe en qué casilla va."</p>
+</div>
+<table>
+<tr><th>Segmento</th><th>int</th><th>float</th><th>bool</th><th>letrero</th><th>Vive…</th></tr>
+<tr><td>Global</td><td>1000–1999</td><td>2000–2999</td><td>—</td><td>—</td><td>todo el programa</td></tr>
+<tr><td>Local</td><td>3000–3999</td><td>4000–4999</td><td>—</td><td>—</td><td>mientras corre la función</td></tr>
+<tr><td>Temporal</td><td>5000–5999</td><td>6000–6999</td><td>7000–7999</td><td>—</td><td>mientras corre la función (o main)</td></tr>
+<tr><td>Constante</td><td>8000–8999</td><td>9000–9999</td><td>—</td><td>10000–10999</td><td>todo el programa</td></tr>
+</table>
+<p><strong>Ejemplo:</strong> la dirección <code>3001</code> cae en 3000–3999 → local int → casilla <code>3001 − 3000 = 1</code> del arreglo de int locales del registro que está en el tope.</p>
+<p><strong>Tabla de constantes:</strong> cada constante se guarda <strong>una sola vez</strong>. Si el programa usa el <code>2</code> diez veces, todas apuntan a la misma dirección, por ejemplo <code>8000</code>.</p>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Por qué usar direcciones y no los nombres?</div><p class="r">Porque así la máquina virtual no necesita tablas de nombres ni revisar tipos: la dirección ya trae el segmento y el tipo. Es lo que haría un compilador real (direcciones de memoria), y además permite la recursión: la misma dirección <code>3000</code> se resuelve en el registro que esté arriba de la pila.</p></div>
+<div class="p"><div class="q">¿Qué pasa si se acaban las direcciones de un rango?</div><p class="r">Cada rango tiene 1000 casillas. Si se pasa, el compilador lanza un error semántico: "se acabó la memoria … (máximo 1000)". Para BabyDuck es más que suficiente.</p></div>
+<div class="p"><div class="q">¿Por qué los temporales tienen segmento propio?</div><p class="r">Porque son resultados intermedios (<code>t1</code>, <code>t2</code>…) que solo existen dentro de una función. Van en el registro de cada llamada, como las locales, para que la recursión no los pise.</p></div>
+<div class="p"><div class="q">¿Qué son los recursos?</div><p class="r">Cuántas direcciones de cada tipo usó cada función (locales y temporales). La máquina virtual los usa en el <code>ERA</code> para apartar exactamente esa memoria.</p></div>
+</div>
+
+<!-- ================================================================ 10 -->
+<h2>10. Generador: cuádruplos</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"El código intermedio son <strong>cuádruplos</strong>: <code>(operador, izquierdo, derecho, resultado)</code>. Cada uno es una sola operación sencilla. Los genera <code>generador.py</code> usando <strong>pilas</strong>: la de operandos con su pila de tipos, la de operadores, la de saltos y la de llamadas. Los cuádruplos se van formando en una <strong>fila</strong>, numerados desde 1."</p>
+</div>
+<h3>Ejemplo paso a paso: <code>x = y + 1;</code></h3>
+<table>
+<tr><th>Se reconoce</th><th>Punto</th><th>Pilas / cuádruplo</th></tr>
+<tr><td><code>x =</code></td><td>S6, 10, 11</td><td>¿existe x? → PilaO: <code>[x]</code>, POper: <code>[=]</code></td></tr>
+<tr><td><code>y</code></td><td>S7, 1</td><td>¿existe y? → PilaO: <code>[x, y]</code></td></tr>
+<tr><td><code>+</code></td><td>3</td><td>POper: <code>[=, +]</code></td></tr>
+<tr><td><code>1</code></td><td>2</td><td>constante 1 → PilaO: <code>[x, y, 1]</code></td></tr>
+<tr><td>termina <code>y + 1</code></td><td>5</td><td>cubo: int + int = int → <code>(+, y, 1, t1)</code>, PilaO: <code>[x, t1]</code></td></tr>
+<tr><td>termina <code>x = … ;</code></td><td>12</td><td>¿int se puede asignar a int? → <code>(=, t1, _, x)</code></td></tr>
+</table>
+<h3>Un programa completo y sus cuádruplos reales</h3>
+<pre>program demo;
+var x : int;
+int doble(n : int) [ { return n * 2; } ];
+main {
+    x = doble(4) + 1;
+    while (x &gt; 5) do { print(x); x = x - 2; };
+}
+end</pre>
+<pre> 1: (GOTO, _, _, 5)          ← brinca la función y empieza en main
+ 2: (*, n, 2, t1)            ← código de doble
+ 3: (RETURN, t1, _, doble)   ← deja el valor en el buzón de doble (global 1001)
+ 4: (ENDFUNC, _, _, _)
+ 5: (ERA, _, _, doble)       ← main: x = doble(4) + 1
+ 6: (PARAM, 4, _, n)
+ 7: (GOSUB, doble, _, 2)
+ 8: (=, doble, _, t1)        ← copia el buzón a un temporal
+ 9: (+, t1, 1, t2)
+10: (=, t2, _, x)
+11: (&gt;, x, 5, t3)           ← while: condición
+12: (GOTOF, t3, _, 18)       ← si es falso, sal del ciclo
+13: (print, _, _, x)
+14: (PRINTLN, _, _, _)
+15: (-, x, 2, t4)
+16: (=, t4, _, x)
+17: (GOTO, _, _, 11)         ← regresa a la condición
+18: (END, _, _, _)
+Salida:  9  y  7</pre>
+<p class="small">Con <code>--cuadruplos</code> se ven también con direcciones: <code>(*, 3000, 8000, 5000)</code>.</p>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es un cuádruplo y por qué cuádruplos?</div><p class="r">Una instrucción de 4 campos: operador, dos operandos y dónde guardar el resultado. Los escogí porque cada uno es una sola operación con su resultado nombrado (un temporal), son fáciles de generar con pilas en una sola pasada, fáciles de rellenar después (saltos) y fáciles de ejecutar en una máquina virtual.</p></div>
+<div class="p"><div class="q">¿Para qué sirve cada pila?</div><p class="r"><strong>PilaO</strong> y <strong>PTipos</strong>: operandos (direcciones) y sus tipos. <strong>POper</strong>: operadores pendientes y fondos falsos. <strong>PSaltos</strong>: cuádruplos con destino pendiente y a dónde regresar en el while. <strong>Pila de llamadas</strong>: qué función se está llamando y cuántos argumentos lleva.</p></div>
+<div class="p"><div class="q">¿Qué es un temporal?</div><p class="r">Una dirección que guarda un resultado intermedio, como <code>t1</code> en <code>(+, y, 1, t1)</code>. Se aparta una nueva por cada operación.</p></div>
+<div class="p"><div class="q">¿Qué es el fondo falso?</div><p class="r">Una marca <code>(</code> que meto a POper al abrir un paréntesis o al empezar los argumentos de una llamada. Hace de "piso" para que los operadores de afuera no se mezclen con lo de adentro: en <code>1 + suma(2, 3)</code> el <code>+</code> de afuera espera hasta que termine la llamada. Al cerrar, saco la marca.</p></div>
+<div class="p"><div class="q">¿Cómo generas el menos unario (<code>-x</code>)?</div><p class="r">Con un cuádruplo de un solo operando: <code>(neg, x, _, t1)</code>.</p></div>
+<div class="p"><div class="q">¿Cómo funciona el print con varias cosas?</div><p class="r">Cada elemento genera su <code>(print, _, _, valor)</code> y al final un <code>(PRINTLN)</code>. La máquina junta los elementos con espacios y los imprime en un renglón.</p></div>
+</div>
+
+<!-- ================================================================ 11 -->
+<h2>11. if, while y saltos</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"Para el control uso tres tipos de salto. <code>GOTOF</code> significa 'salta si es falso': es la puerta de salida de un if o un while. <code>GOTO</code> salta siempre, sin preguntar. Cuando genero un salto todavía no sé a dónde va, así que lo dejo <strong>pendiente</strong>, guardo su número en la pila de saltos y lo <strong>relleno</strong> cuando ya lo sé. Eso se llama <em>backpatching</em>."</p>
+</div>
+<table>
+<tr><th>Cuádruplo</th><th>¿Revisa algo?</th><th>Cuándo salta</th></tr>
+<tr><td><code>GOTOF t, _, n</code></td><td>sí, la condición</td><td>solo si es <strong>falsa</strong>; si es verdadera sigue al siguiente</td></tr>
+<tr><td><code>GOTO _, _, n</code></td><td>no</td><td><strong>siempre</strong></td></tr>
+<tr><td><code>GOSUB f, _, n</code></td><td>no</td><td>siempre, pero <strong>se acuerda de regresar</strong></td></tr>
+</table>
+<h3>if / else</h3>
+<pre>if (a &gt; b) { print(a); } else { print(b); };
+
+1. (&gt;, a, b, t1)
+2. (GOTOF, t1, _, 5)    ← punto 18 (condicion_if): pendiente → luego 5
+3. (print, a) …
+4. (GOTO, _, _, 6)      ← punto 19 (inicio_else): salta el else; rellena el GOTOF con 5
+5. (print, b) …
+6. …                     ← punto 20 (estatuto_if): rellena el GOTO con 6</pre>
+<h3>while</h3>
+<pre>while (i &lt; 3) do { i = i + 1; };
+
+1. (&lt;, i, 3, t1)        ← punto 21 (inicio_while) guardó "la condición empieza en 1"
+2. (GOTOF, t1, _, 6)    ← punto 18 (condicion_while): guardia de salida
+3. (+, i, 1, t2)
+4. (=, t2, _, i)
+5. (GOTO, _, _, 1)      ← punto 22 (estatuto_while): regresa… y rellena el GOTOF con 6
+6. …</pre>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Por qué el GOTOF se genera en <code>condicion_if</code> / <code>condicion_while</code>?</div><p class="r">Porque tiene que quedar justo después de calcular la condición y antes del cuerpo, como un guardia en la puerta. Esa regla termina en el <code>)</code>, que es el momento exacto. Si lo generara al final del if, el salto quedaría después del código que se tiene que saltar.</p></div>
+<div class="p"><div class="q">¿El GOTO es "si es verdadero"?</div><p class="r">No. El GOTO no revisa nada, salta siempre. Si la condición es verdadera, el GOTOF simplemente no salta y el programa sigue con el cuerpo.</p></div>
+<div class="p"><div class="q">¿Qué es backpatching?</div><p class="r">Generar un salto con el destino vacío, guardar su número en la pila de saltos y, cuando ya sé a dónde va, regresar a rellenarlo. Me permite hacer todo en una sola pasada.</p></div>
+<div class="p"><div class="q">¿Para qué es el <code>GOTO</code> del inicio del programa?</div><p class="r">El código de las funciones queda antes que el de main. El cuádruplo 1 es un <code>GOTO</code> a main para brincarse las funciones; se rellena en <code>inicio_main</code>. Las funciones solo corren cuando alguien las llama.</p></div>
+<div class="p"><div class="q">¿Cómo funcionan los if anidados?</div><p class="r">Con la pila de saltos: cada if mete su pendiente y lo saca al terminar. Como es una pila, el if de adentro siempre rellena lo suyo antes que el de afuera.</p></div>
+</div>
+
+<!-- ================================================================ 12 -->
+<h2>12. Funciones, return y recursión</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"Una llamada son cuatro pasos, como llegar a un hotel. <code>ERA</code> reserva el cuarto: aparta memoria para la función. <code>PARAM</code> mete las maletas: copia cada argumento a su parámetro. <code>GOSUB</code> entra al cuarto: guarda a dónde regresar y salta al inicio de la función. <code>ENDFUNC</code> o <code>RETURN</code> es el check-out: libera esa memoria y regresa.</p>
+<p>Si la función es <code>int</code> o <code>float</code>, cada una tiene un <strong>buzón</strong>: una dirección global donde <code>RETURN</code> deja el valor. Después del <code>GOSUB</code> genero <code>(=, buzón, _, temporal)</code> para usarlo en la expresión."</p>
+</div>
+<table>
+<tr><th>Lee</th><th>Regla que termina</th><th>Qué hace</th></tr>
+<tr><td><code>suma(</code></td><td><code>inicio_llamada</code></td><td>¿existe? → <code>ERA</code>, mete fondo falso, contador de argumentos en 0</td></tr>
+<tr><td>cada argumento</td><td><code>argumento</code></td><td>¿su tipo sirve para el parámetro que le toca? → <code>PARAM</code></td></tr>
+<tr><td><code>)</code></td><td><code>llamada_funcion</code></td><td>¿llegaron los argumentos exactos? → quita el fondo falso, <code>GOSUB</code></td></tr>
+<tr><td>(si está en una expresión)</td><td><code>operando</code></td><td>¿no es void? → <code>(=, buzón, _, t)</code></td></tr>
+</table>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué significa ERA?</div><p class="r">Activation Record (registro de activación): "aparta la memoria de esta función". Va antes que los PARAM porque primero tiene que existir la memoria para poder escribir los argumentos.</p></div>
+<div class="p"><div class="q">¿Qué significa GOSUB?</div><p class="r">Go to subroutine. Es un GOTO que guarda a dónde regresar (el cuádruplo siguiente). Así una función puede llamarse desde muchos lugares y siempre volver al correcto.</p></div>
+<div class="p"><div class="q">¿Cómo regresa el valor una función int?</div><p class="r">Cada función con tipo tiene una dirección global propia, el buzón. <code>RETURN</code> escribe ahí el valor y sale de la función. Justo después del <code>GOSUB</code>, el que llamó copia el buzón a un temporal, antes de que otra llamada lo sobrescriba.</p></div>
+<div class="p"><div class="q">¿Soporta recursión? ¿Cómo?</div><p class="r">Sí. Cada llamada crea su propio registro de activación (sus locales y temporales) y se apila. Si <code>factorial</code> se llama a sí misma, cada llamada tiene su propia <code>k</code>; la dirección 3000 es la misma, pero se resuelve en el registro del tope. Al terminar se saca y se regresa al anterior.</p></div>
+<div class="p"><div class="q">¿Qué pasa si llamo una función int como estatuto suelto, <code>suma(1, 2);</code>?</div><p class="r">Se permite, como en C o Python: la función corre y su valor se ignora. Lo que <strong>no</strong> se permite es usar una función void en una expresión, porque no regresa nada.</p></div>
+<div class="p"><div class="q">¿Y si una función int no hace return?</div><p class="r">Si no tiene ningún <code>return</code> en su código, es error semántico al compilar. Si sí tiene, pero en esa ejecución no se alcanzó (por ejemplo, está dentro de un if que no se cumplió), la máquina virtual llega al <code>ENDFUNC</code> y lanza un error de ejecución.</p></div>
+<div class="p"><div class="q">¿Los parámetros son por valor o por referencia?</div><p class="r">Por valor: <code>PARAM</code> copia el valor del argumento a la memoria nueva de la función. Si la función cambia su parámetro, no afecta a la variable de afuera.</p></div>
+<div class="p"><div class="q">¿Qué pasa con una recursión infinita?</div><p class="r">La máquina tiene un límite de 1000 llamadas abiertas; si se pasa lanza "¿recursión que no termina?" en lugar de colgarse.</p></div>
+</div>
+
+<!-- ================================================================ 13 -->
+<h2>13. Máquina virtual</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"La máquina virtual recibe los cuádruplos, el directorio y la tabla de constantes. Tiene un apuntador, el <strong>IP</strong>, que empieza en 1. Su ciclo es muy simple: lee el cuádruplo del IP, lo ejecuta y avanza uno; si fue un salto, el IP cambia al destino. Así hasta el <code>END</code>.</p>
+<p>La memoria tiene: una memoria <strong>global</strong>, una de <strong>constantes</strong> que se llena al arrancar, y una <strong>pila de registros de activación</strong>, uno por llamada, con sus locales y temporales. Main está siempre en el fondo."</p>
+</div>
+<pre>┌──────────────────────────────────────────────┐
+│ MEMORIA GLOBAL       int[ ]  float[ ]        │  vive todo el programa
+├──────────────────────────────────────────────┤
+│ MEMORIA CONSTANTE    int[ ] float[ ] letrero[]│  se llena al empezar
+├──────────────────────────────────────────────┤
+│ PILA DE EJECUCIÓN                            │
+│   │ fib    local[ ] temporal[ ] regresa 9 │ ← tope: memoria actual
+│   │ fib    local[ ] temporal[ ] regresa 41│
+│   │ main   temporal[ ]                    │ ← siempre en el fondo
+├──────────────────────────────────────────────┤
+│ PENDIENTES: registros creados por ERA que    │
+│ todavía no entran (PARAM escribe aquí)       │
+└──────────────────────────────────────────────┘</pre>
+<table>
+<tr><th>Cuádruplo</th><th>Qué hace la máquina</th></tr>
+<tr><td><code>+ - * / &gt; &lt; !=</code></td><td>lee los dos operandos, opera y escribe el resultado (división entre cero → error)</td></tr>
+<tr><td><code>=</code></td><td>copia el valor; si el destino es float lo convierte</td></tr>
+<tr><td><code>print</code> / <code>PRINTLN</code></td><td>junta los valores del renglón / lo imprime</td></tr>
+<tr><td><code>READ</code></td><td>pide un texto, lo convierte al tipo de la variable y lo guarda (si no se puede → error)</td></tr>
+<tr><td><code>GOTO</code> / <code>GOTOF</code></td><td>cambia el IP (siempre / si es falso)</td></tr>
+<tr><td><code>ERA</code></td><td>crea un registro con el tamaño exacto (recursos) y lo deja en pendientes</td></tr>
+<tr><td><code>PARAM</code></td><td>lee el argumento en la memoria actual y lo escribe en el registro pendiente</td></tr>
+<tr><td><code>GOSUB</code></td><td>mete el registro a la pila, anota el regreso y salta</td></tr>
+<tr><td><code>RETURN</code></td><td>escribe el valor en el buzón, saca el registro y regresa</td></tr>
+<tr><td><code>ENDFUNC</code></td><td>saca el registro y regresa (si era int/float → error: no hubo return)</td></tr>
+<tr><td><code>END</code></td><td>termina</td></tr>
+</table>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Cómo sabe la máquina dónde está una dirección?</div><p class="r">Por su rango: 1000–2999 global, 8000–10999 constante, 3000–4999 local y 5000–7999 temporal del registro del tope. Luego resta la base del rango y tiene la casilla del arreglo. No busca nombres.</p></div>
+<div class="p"><div class="q">¿Por qué existen los "pendientes"?</div><p class="r">Porque entre el <code>ERA</code> y el <code>GOSUB</code> los argumentos se calculan todavía con la memoria de quien llama. El registro nuevo espera aparte; <code>PARAM</code> lee de la memoria actual y escribe en el pendiente. Ya con el <code>GOSUB</code> entra a la pila y se vuelve la memoria actual.</p></div>
+<div class="p"><div class="q">¿Cómo es la división?</div><p class="r">Si el resultado es int, es división entera que trunca hacia el cero, como en C (<code>7 / 2 = 3</code>). Si alguno es float, es división normal.</p></div>
+<div class="p"><div class="q">¿Qué pasa si usas una variable sin valor?</div><p class="r">Las casillas empiezan vacías (<code>None</code>). Si se lee una vacía, la máquina lanza un error de ejecución que dice qué dirección se usó sin valor.</p></div>
+</div>
+
+<!-- ================================================================ 14 -->
+<h2>14. Errores</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"Todos los errores heredan de <code>ErrorBabyDuck</code> y dicen en qué fase pasó y en qué línea. Así <code>main.py</code> los atrapa todos con un solo <code>except</code>."</p>
+</div>
+<pre>Error léxico (línea 4): carácter no reconocido '$'
+Error de sintaxis (línea 4): no se esperaba ';' (token SEMICOLON)
+Error semántico (línea 4): la variable 'b' no ha sido declarada
+Error semántico (línea 6): no se puede asignar un valor float a 'a', que es int
+Error semántico (línea 7): la función 'doble' es int y no tiene return
+Error semántico (línea 4): la función 'suma' espera 2 argumentos y recibió 1
+Error de ejecución: división entre cero, en el cuádruplo 3 (/, 10, a, t1)</pre>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Cuál es la diferencia entre un error sintáctico y uno semántico?</div><p class="r">Sintáctico: está mal escrito, el orden de los tokens no sigue la gramática (<code>a = 5 + ;</code>). Semántico: está bien escrito pero no tiene sentido (<code>read(z);</code> con <code>z</code> sin declarar).</p></div>
+<div class="p"><div class="q">¿Tu compilador se recupera de errores y sigue buscando más?</div><p class="r">No. Se detiene en el primero y lo reporta con su línea. Para el tamaño de BabyDuck es suficiente y evita errores en cascada.</p></div>
+<div class="p"><div class="q">¿Por qué la división entre cero es de ejecución y no de compilación?</div><p class="r">Porque en general el valor del divisor solo se sabe al correr (<code>10 / a</code>). El compilador no ejecuta el programa.</p></div>
+</div>
+
+<!-- ================================================================ 15 -->
+<h2>15. Pruebas y regresión</h2>
+<div class="guion"><b class="et">Guion</b>
+<p>"Para asegurarme de que todo funciona tengo <strong>173 pruebas automáticas</strong> con <code>unittest</code>, separadas por tema. Las uso como <strong>pruebas de regresión</strong>: cada vez que agregaba algo, por ejemplo <code>read</code> o las funciones con tipo, corría todas para comprobar que lo nuevo funcionara <strong>y que no se rompiera nada de lo anterior</strong>."</p>
+</div>
+<table>
+<tr><th>Archivo</th><th>Pruebas</th><th>Qué revisa</th></tr>
+<tr><td><code>test_lexico_y_sintaxis.py</code></td><td>21</td><td>tokens, palabras reservadas, programas bien y mal escritos</td></tr>
+<tr><td><code>test_semantica.py</code></td><td>27</td><td>directorio, alcances, variables/funciones repetidas o no declaradas</td></tr>
+<tr><td><code>test_expresiones.py</code></td><td>33</td><td>cuádruplos de expresiones, precedencia, cubo, fondo falso</td></tr>
+<tr><td><code>test_control_y_funciones.py</code></td><td>33</td><td>if, while, saltos, ERA/PARAM/GOSUB, direcciones</td></tr>
+<tr><td><code>test_maquina_virtual.py</code></td><td>27</td><td>ejecución, memoria, recursión, errores de ejecución</td></tr>
+<tr><td><code>test_read_y_return.py</code></td><td>32</td><td>read, funciones int/float, return y sus errores</td></tr>
+</table>
+<div class="demo"><b class="et">Demostración</b>
+<pre>cd BabyDuck/Entrega6
+../.venv/bin/python -m unittest discover pruebas -v     # todas (173, OK)
+../.venv/bin/python -m unittest pruebas.test_read_y_return -v   # solo un archivo</pre>
+</div>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Qué es una prueba de regresión?</div><p class="r">Volver a correr las pruebas que ya pasaban después de hacer un cambio, para confirmar que no "regresó" un error viejo ni se rompió algo que ya funcionaba. Mis 173 pruebas son eso: las corro completas después de cada cambio.</p></div>
+<div class="p"><div class="q">¿Cómo sabes que una prueba de verdad prueba algo?</div><p class="r">Rompiendo a propósito una parte del código (por ejemplo, quitar el fondo falso) y comprobando que las pruebas de esa parte fallan. Si al romper el código la prueba sigue pasando, esa prueba no sirve.</p></div>
+<div class="p"><div class="q">¿Cómo pruebas el <code>read</code> sin teclear?</div><p class="r">La máquina virtual recibe de dónde leer (<code>leer_entrada</code>). En las pruebas le paso una lista de respuestas en lugar del teclado; en <code>main.py</code> usa <code>input</code>.</p></div>
+</div>
+
+<!-- ================================================================ 16 -->
+<h2>16. Demostración en vivo</h2>
+<div class="guion"><b class="et">Guion · antes de correr</b>
+<p>"Ahora lo voy a correr. Primero las pruebas, para que vea que todo pasa. Luego Fibonacci, que usa casi todo: variables, while, if, funciones con tipo, return y recursión."</p>
+</div>
+
+<h3>16.1 Fibonacci: <code>programas/fibonacci.bd</code></h3>
+<pre>program fibonacci;
+var n, i, a, b, siguiente : int;
+
+int fib(k : int) [
+    {
+        if (k &lt; 2) {
+            return k;
+        };
+        return fib(k - 1) + fib(k - 2);
+    }
+];
+
+main {
+    n = 10;                                 ← AQUÍ se cambia el número
+
+    print("Serie de Fibonacci con while:");
+    a = 0;
+    b = 1;
+    i = 0;
+    while (i &lt; n) do {
+        print(a);
+        siguiente = a + b;
+        a = b;
+        b = siguiente;
+        i = i + 1;
+    };
+
+    print("fib(", n, ") recursivo =", fib(n));
+}
+end</pre>
+<div class="demo"><b class="et">Demostración</b>
+<pre>../.venv/bin/python main.py programas/fibonacci.bd
+SALIDA DEL PROGRAMA
+Serie de Fibonacci con while:
+0
+1
+1
+2
+3
+5
+8
+13
+21
+34
+fib( 10 ) recursivo = 55</pre>
+<p><strong>Si te pide cambiar el número:</strong> abre el archivo, cambia <code>n = 10;</code> por otro valor (por ejemplo <code>n = 15;</code>), guarda y vuelve a correr. Con 15 el recursivo da <strong>610</strong>.</p>
+<p><strong>Sin editar el archivo:</strong> <code>programas/fibonacci_read.bd</code> pide el número con <code>read</code>:</p>
+<pre>../.venv/bin/python main.py programas/fibonacci_read.bd
+Que numero de Fibonacci quieres?
+20
+fib( 20 ) = 6765</pre>
+</div>
+<div class="guion"><b class="et">Guion · mientras corre</b>
+<p>"La serie sale del <code>while</code>: en cada vuelta el <code>GOTOF</code> revisa <code>i &lt; n</code> y el <code>GOTO</code> regresa a la condición. El último renglón llama a <code>fib(n)</code>, que es recursiva: cada llamada hace su <code>ERA</code>, su <code>PARAM</code> y su <code>GOSUB</code>, tiene su propio registro con su propia <code>k</code>, y regresa su valor por el buzón con <code>RETURN</code>."</p>
+</div>
+<div class="ojo"><b class="et">Ojo con números grandes</b>
+<p>El Fibonacci recursivo hace muchísimas llamadas (crece exponencialmente). <code>fib(20)</code> tarda ~0.3 s; <code>fib(25)</code> unos ~2.6 s; arriba de 30 puede tardar mucho. No es un error: es el algoritmo recursivo, que repite cálculos. Si te pide uno grande, usa <code>programas/fibonacci_while.bd</code> (solo el <code>while</code>, que es lineal): con <code>n = 50</code> da <strong>12586269025</strong> al instante. Si te preguntan por qué: "la recursiva calcula fib(n−1) y fib(n−2) por separado, y cada una vuelve a calcular las mismas cosas".</p>
+</div>
+
+<h3>16.2 Ver por dentro (cuádruplos de Fibonacci)</h3>
+<div class="demo"><b class="et">Demostración</b>
+<pre>../.venv/bin/python main.py programas/fibonacci.bd --cuadruplos</pre>
+</div>
+<pre> 1: (GOTO, _, _, 18)        ← brinca fib, empieza en main
+ 2: (&lt;, k, 2, t1)           ← if (k &lt; 2)
+ 3: (GOTOF, t1, _, 5)
+ 4: (RETURN, k, _, fib)     ← return k
+ 5: (ERA, _, _, fib)        ← fib(k - 1)
+ 6: (-, k, 1, t2)
+ 7: (PARAM, t2, _, k)
+ 8: (GOSUB, fib, _, 2)
+ 9: (=, fib, _, t3)         ← guarda el resultado del buzón
+10: (ERA, _, _, fib)        ← fib(k - 2)
+11: (-, k, 2, t4)
+12: (PARAM, t4, _, k)
+13: (GOSUB, fib, _, 2)
+14: (=, fib, _, t5)
+15: (+, t3, t5, t6)         ← fib(k-1) + fib(k-2)
+16: (RETURN, t6, _, fib)
+17: (ENDFUNC, _, _, _)
+18: (=, 10, _, n)           ← main
+ …
+24: (&lt;, i, n, t1)           ← while (i &lt; n)
+25: (GOTOF, t1, _, 35)
+ …
+34: (GOTO, _, _, 24)        ← regresa a la condición
+ …
+38: (ERA, _, _, fib)        ← fib(n)
+39: (PARAM, n, _, k)
+40: (GOSUB, fib, _, 2)
+41: (=, fib, _, t4)
+ …
+44: (END, _, _, _)</pre>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">¿Por qué en el cuádruplo 9 copias el buzón a <code>t3</code> antes de la segunda llamada?</div><p class="r">Porque la segunda llamada (<code>fib(k-2)</code>) va a escribir otra vez en el mismo buzón. Si no lo copiara a un temporal, se perdería el resultado de <code>fib(k-1)</code>. Y como <code>t3</code> está en el registro de esta llamada, la recursión no lo pisa.</p></div>
+<div class="p"><div class="q">¿Por qué <code>t1</code> aparece en <code>fib</code> y también en main?</div><p class="r">Porque cada función tiene sus propios temporales, en su propio registro. El <code>t1</code> de fib y el de main son casillas distintas aunque tengan la misma dirección.</p></div>
+</div>
+
+<h3>16.3 Otras demostraciones rápidas</h3>
+<div class="demo"><b class="et">Demostración</b>
+<pre>../.venv/bin/python main.py programas/factorial_recursivo.bd        # factorial de 5 = 120 (cambia n = 5)
+../.venv/bin/python main.py programas/factorial.bd                   # funciones void, while, if/else
+../.venv/bin/python main.py programas/lectura.bd                     # read
+../.venv/bin/python main.py programas/fibonacci.bd --memoria         # la memoria al terminar
+../.venv/bin/python main.py programas/factorial.bd --traza           # las pilas paso a paso
+../.venv/bin/python main.py programas/error_variable_no_declarada.bd # un error semántico
+../.venv/bin/python main.py programas/ejecucion_division_cero.bd     # un error de ejecución</pre>
+</div>
+<div class="pregs"><b class="et">Preguntas que pueden salir aquí</b>
+<div class="p"><div class="q">"Cámbiale algo y que truene": ¿qué cambias?</div><p class="r">Lo más rápido: borra un <code>;</code> (error sintáctico), usa una variable que no existe (semántico), asigna <code>x = 2.5;</code> a un int (tipos), o llama <code>fib()</code> sin argumento (número de argumentos). Cada uno da su mensaje con línea.</p></div>
+<div class="p"><div class="q">¿Qué tendrías que cambiar para agregar algo nuevo, por ejemplo un operador <code>==</code>?</div><p class="r">Cuatro lugares, en el mismo orden del compilador: el token en <code>lexer.py</code>, la opción en la regla de <code>expresion</code> en <code>parser.py</code>, su fila en el cubo semántico (int == int → bool) y su operación en <code>OPERACIONES</code> de la máquina virtual. Luego una prueba y correr todas (regresión).</p></div>
+</div>
+
+<!-- ================================================================ 17 -->
+<h2>17. Cierre y preguntas sueltas</h2>
+<div class="guion"><b class="et">Guion · cierre (30 segundos)</b>
+<p>"En resumen: el lexer convierte el texto en tokens con expresiones regulares; el parser LALR de PLY revisa la gramática y, en cada reducción, ejecuta un punto neurálgico; esos puntos llenan el directorio, revisan tipos con el cubo y generan cuádruplos con pilas, usando direcciones virtuales. Todo en una pasada. Al final, la máquina virtual ejecuta los cuádruplos con un apuntador y una pila de registros de activación, lo que permite funciones y recursión. Y tengo 173 pruebas que corro como regresión."</p>
+</div>
+<div class="pregs"><b class="et">Preguntas sueltas que también pueden salir</b>
+<div class="p"><div class="q">¿Cuál fue la parte más difícil?</div><p class="r">Las llamadas a funciones dentro de expresiones: que los argumentos no se mezclaran con la expresión de afuera (fondo falso), que el valor de regreso no se perdiera entre dos llamadas (copiarlo a un temporal) y que la recursión no pisara la memoria (registro de activación por llamada).</p></div>
+<div class="p"><div class="q">¿Qué mejorarías?</div><p class="r">Recuperación de errores para reportar varios a la vez, arreglos, más operadores (<code>==</code>, <code>&gt;=</code>, <code>and</code>/<code>or</code>), y optimizaciones de cuádruplos (por ejemplo, calcular constantes en compilación).</p></div>
+<div class="p"><div class="q">¿Qué diferencia hay entre análisis sintáctico y semántico en tu código?</div><p class="r">El sintáctico es la gramática en los docstrings: PLY lo hace solo. El semántico es el código Python dentro de las funciones <code>p_</code> y lo que llama en <code>semantica/</code>: eso lo escribí yo.</p></div>
+<div class="p"><div class="q">¿Qué es <code>yacc.yacc()</code>?</div><p class="r">La función de PLY que lee todas las funciones <code>p_</code> del archivo, revisa la gramática y construye la tabla LALR. Regresa el objeto parser, al que le llamo <code>.parse(codigo, lexer=…)</code>.</p></div>
+<div class="p"><div class="q">¿Para qué son <code>directorio = None</code> y <code>generador = None</code> arriba del parser?</div><p class="r">Son las dos variables globales que usan todas las funciones <code>p_</code>. <code>compilar()</code> crea objetos nuevos en cada compilación (<code>global directorio, generador</code>), para que un programa no herede lo del anterior.</p></div>
+<div class="p"><div class="q">¿Por qué tu lenguaje necesita <code>;</code> después de <code>}</code> en if y while?</div><p class="r">Porque así lo define la gramática de BabyDuck: el if y el while son estatutos y todo estatuto termina en <code>;</code>. Además deja claro dónde termina el if para que el else no sea ambiguo.</p></div>
+<div class="p"><div class="q">¿Usaste IA?</div><p class="r">Sí, y está documentado etapa por etapa en la sección "Uso de IA" del documento de entrega, tal como se pidió. Lo importante es que entiendo y puedo explicar cada parte del código, como en esta presentación.</p></div>
+</div>
+
+</body>
+</html>

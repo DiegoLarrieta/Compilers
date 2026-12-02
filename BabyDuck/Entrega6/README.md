@@ -31,7 +31,6 @@ cd BabyDuck/Entrega6
 ../.venv/bin/python main.py programas/factorial.bd                # compila y ejecuta
 ../.venv/bin/python main.py programas/factorial.bd --cuadruplos   # además, constantes y cuádruplos
 ../.venv/bin/python main.py programas/factorial.bd --tablas       # además, el directorio con direcciones
-../.venv/bin/python main.py programas/factorial.bd --traza        # además, las pilas paso a paso
 ../.venv/bin/python main.py programas/factorial.bd --memoria      # además, la memoria al terminar
 ../.venv/bin/python -m unittest -v                                # todas las pruebas
 ```

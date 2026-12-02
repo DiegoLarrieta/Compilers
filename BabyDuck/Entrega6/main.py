@@ -5,7 +5,6 @@ Uso:
     python main.py programas/factorial.bd                 # compila y ejecuta
     python main.py programas/factorial.bd --cuadruplos    # además, constantes y cuádruplos
     python main.py programas/factorial.bd --tablas        # además, el directorio con direcciones
-    python main.py programas/factorial.bd --traza         # además, las pilas del compilador
     python main.py programas/factorial.bd --memoria       # además, la memoria al terminar
 
 Primero compila (léxico, sintaxis, semántica y cuádruplos). Si no hay errores,
@@ -29,7 +28,7 @@ def main(argumentos):
         codigo = archivo.read()
 
     try:
-        compilacion = compilar(codigo, con_traza="--traza" in argumentos)
+        compilacion = compilar(codigo)
     except ErrorBabyDuck as error:
         print(f"{ruta}: {error}")
         return 1
@@ -39,16 +38,11 @@ def main(argumentos):
         print(compilacion.directorio.como_texto())
         print()
 
-    if "--traza" in argumentos:
-        print("PILAS PASO A PASO")
-        print(compilacion.generador.traza_como_texto())
-        print()
-
     if "--cuadruplos" in argumentos:
         print("TABLA DE CONSTANTES")
         print(compilacion.direcciones.tabla_constantes.como_texto() or "  (vacía)")
         print()
-        print("FILA DE CUÁDRUPLOS (direcciones | nombres)")
+        print("FILA DE CUÁDRUPLOS")
         print(compilacion.generador.como_texto() or "(vacía)")
         print()
 

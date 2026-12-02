@@ -2,15 +2,8 @@
 generador.py - Generador de cuádruplos.
 
 El parser llama a estos métodos desde sus puntos neurálgicos. El generador
-usa estas pilas:
-
-    pila_operandos   PilaO    direcciones de variables, constantes y temporales
-    pila_tipos       PTipos   el tipo de cada operando (va a la par de PilaO)
-    pila_operadores  POper    operadores pendientes y fondos falsos "("
-    pila_saltos      PSaltos  cuádruplos con un destino pendiente de rellenar
-    pila_llamadas             la función que se está llamando y cuántos
-                              argumentos lleva
-    fila             Fila     los cuádruplos generados, en orden
+acomoda las piezas en las pilas, revisa los tipos con el cubo y, cuando una
+operación está completa, arma el cuádruplo y lo mete a la fila.
 
 Ejemplo:  a = b + c * 2;   ->   (*, c, 2, t1)   (+, b, t1, t2)   (=, t2, _, a)
 """
@@ -23,7 +16,6 @@ from semantica.errores import ErrorSemantico
 from semantica.estructuras import Fila, Pila
 
 FONDO_FALSO = "("
-PENDIENTE = None   # destino de un salto que todavía no se conoce
 
 OPERADORES_MULTIPLICACION = ("*", "/")
 OPERADORES_SUMA = ("+", "-")
@@ -31,371 +23,239 @@ OPERADORES_RELACIONALES = (">", "<", "!=")
 
 
 class GeneradorCuadruplos:
+    """
+    POper:    operadores pendientes y fondos falsos "("
+    PilaO:    operandos pendientes (sus direcciones)
+    PTipos:   el tipo de cada operando de PilaO
+    PSaltos:  cuádruplos con un destino pendiente de rellenar
+    PLlamadas: la función que se está llamando y cuántos argumentos lleva
+    fila:     los cuádruplos generados, en orden (se cuentan desde 1)
+    """
 
-    def __init__(self, direcciones=None, con_traza=False):
-        self.direcciones = direcciones or Direcciones()
-        self.pila_operandos = Pila()
-        self.pila_tipos = Pila()
-        self.pila_operadores = Pila()
-        self.pila_saltos = Pila()
-        self.pila_llamadas = Pila()
+    def __init__(self, direcciones=None):
+        self.POper = Pila()
+        self.PilaO = Pila()
+        self.PTipos = Pila()
+        self.PSaltos = Pila()
+        self.PLlamadas = Pila()
         self.fila = Fila()
-        self.nombres = {}       # dirección -> nombre, para la versión legible
-        self.temporales = 0     # para nombrar t1, t2, ...
-        self.traza = [] if con_traza else None   # foto de las pilas en cada paso
+        self.direcciones = direcciones or Direcciones()
 
-    # ------------------------------------------------------------------
-    # Apoyo
-    # ------------------------------------------------------------------
     @property
     def cuadruplos(self):
         return self.fila.como_lista()
 
-    @property
-    def siguiente(self):
-        """Número que tendrá el próximo cuádruplo (se cuentan desde 1)."""
+    def cont(self):
+        # número que tendrá el siguiente cuádruplo
         return len(self.fila) + 1
 
-    def nombre(self, direccion):
-        return self.nombres.get(direccion, direccion)
+    def rellenar(self, numero, destino):
+        # el salto pendiente del cuádruplo `numero` ahora va a `destino`
+        self.fila[numero - 1].resultado = destino
 
-    def _nuevo_temporal(self, tipo):
-        direccion = self.direcciones.temporal(tipo)
-        self.temporales += 1
-        self.nombres[direccion] = f"t{self.temporales}"
-        return direccion
+    # ----- Expresiones -----
 
-    def _generar(self, operador, izquierdo, derecho, resultado, legible=None):
-        """Crea el cuádruplo y lo agrega al final de la fila."""
-        if legible is None:
-            legible = (operador,) + tuple(
-                None if campo is None else self.nombre(campo)
-                for campo in (izquierdo, derecho, resultado)
-            )
-        cuadruplo = Cuadruplo(operador, izquierdo, derecho, resultado, legible)
-        self.fila.encolar(cuadruplo)
-        return cuadruplo
-
-    def _rellenar(self, numero, destino):
-        """El cuádruplo `numero` era un salto pendiente: ahora apunta a `destino`."""
-        self.fila[numero - 1].rellenar(destino)
-
-    def _sacar_operando(self):
-        """Saca un operando y su tipo (PilaO y PTipos van juntas)."""
-        return self.pila_operandos.sacar(), self.pila_tipos.sacar()
-
-    def _anotar(self, accion, cuadruplo=None):
-        """Si se pidió la traza, guarda cómo quedaron las pilas."""
-        if self.traza is not None:
-            self.traza.append({
-                "accion": accion,
-                "operandos": [self.nombre(d) for d in self.pila_operandos.como_lista()],
-                "direcciones": self.pila_operandos.como_lista(),
-                "tipos": self.pila_tipos.como_lista(),
-                "operadores": self.pila_operadores.como_lista(),
-                "saltos": self.pila_saltos.como_lista(),
-                "cuadruplo": cuadruplo.texto_legible() if cuadruplo else "",
-            })
-
-    # ------------------------------------------------------------------
-    # Expresiones
-    # ------------------------------------------------------------------
-    def meter_operando(self, direccion, tipo, nombre):
-        self.nombres[direccion] = nombre
-        self.pila_operandos.meter(direccion)
-        self.pila_tipos.meter(tipo)
-        self._anotar(f"meter operando {nombre}")
+    def meter_operando(self, direccion, tipo):
+        self.PilaO.meter(direccion)
+        self.PTipos.meter(tipo)
 
     def meter_constante(self, valor, tipo):
-        direccion = self.direcciones.constante(valor, tipo)
-        self.nombres[direccion] = valor
-        self.pila_operandos.meter(direccion)
-        self.pila_tipos.meter(tipo)
-        self._anotar(f"meter constante {valor}")
+        # una constante es un operando con su dirección de la tabla de constantes
+        self.meter_operando(self.direcciones.constante(valor, tipo), tipo)
 
     def meter_operador(self, operador):
-        self.pila_operadores.meter(operador)
-        self._anotar(f"meter operador {operador}")
+        self.POper.meter(operador)
 
     def abrir_parentesis(self):
-        self.pila_operadores.meter(FONDO_FALSO)
-        self._anotar("meter fondo falso")
+        self.POper.meter(FONDO_FALSO)
 
     def cerrar_parentesis(self):
-        self.pila_operadores.sacar()
-        self._anotar("quitar fondo falso")
+        self.POper.sacar()
 
     def resolver(self, operadores, linea=None):
-        """
-        Si el operador que espera en POper es uno de `operadores`, genera su
-        cuádruplo:
-          1. saca el operador y sus dos operandos (con sus tipos),
-          2. el cubo semántico dice el tipo del resultado (o si es error),
-          3. pide un temporal de ese tipo y genera (op, izq, der, temporal),
-          4. el temporal entra a PilaO: es el operando de lo que siga.
-        """
-        if self.pila_operadores.tope() not in operadores:
+        # a + b  ->  (+, a, b, t1)   y t1 entra a PilaO
+        if self.POper.tope() not in operadores:
             return
-        operador = self.pila_operadores.sacar()
-        derecho, tipo_derecho = self._sacar_operando()
-        izquierdo, tipo_izquierdo = self._sacar_operando()
+        operador = self.POper.sacar()
+        der = self.PilaO.sacar()
+        tipo_der = self.PTipos.sacar()
+        izq = self.PilaO.sacar()
+        tipo_izq = self.PTipos.sacar()
 
-        tipo = tipo_resultante(operador, tipo_izquierdo, tipo_derecho)
+        tipo = tipo_resultante(operador, tipo_izq, tipo_der)
         if tipo == ERROR:
-            raise ErrorSemantico(
-                f"tipos incompatibles: {tipo_izquierdo} {operador} {tipo_derecho}", linea
-            )
+            raise ErrorSemantico(f"tipos incompatibles: {tipo_izq} {operador} {tipo_der}", linea)
 
-        temporal = self._nuevo_temporal(tipo)
-        cuadruplo = self._generar(operador, izquierdo, derecho, temporal)
-        self.pila_operandos.meter(temporal)
-        self.pila_tipos.meter(tipo)
-        self._anotar(f"resolver {operador}", cuadruplo)
+        temporal = self.direcciones.temporal(tipo)
+        self.fila.encolar(Cuadruplo(operador, izq, der, temporal))
+        self.meter_operando(temporal, tipo)
 
     def negar(self):
-        """Menos unario: a una constante le cambia el signo; a una variable le genera neg."""
-        operando, tipo = self._sacar_operando()
+        # -5  ->  la constante -5 (sin cuádruplo)
+        # -a  ->  (neg, a, _, t1)
+        operando = self.PilaO.sacar()
+        tipo = self.PTipos.sacar()
         if segmento_y_tipo(operando)[0] == CONSTANTE:
-            valor = -self.direcciones.tabla_constantes.valor_de(operando)
-            self.meter_constante(valor, tipo)
+            valor = self.direcciones.tabla_constantes.valor_de(operando)
+            self.meter_constante(-valor, tipo)
             return
-        temporal = self._nuevo_temporal(tipo)
-        cuadruplo = self._generar("neg", operando, None, temporal)
-        self.pila_operandos.meter(temporal)
-        self.pila_tipos.meter(tipo)
-        self._anotar("negar", cuadruplo)
+        temporal = self.direcciones.temporal(tipo)
+        self.fila.encolar(Cuadruplo("neg", operando, resultado=temporal))
+        self.meter_operando(temporal, tipo)
 
+    # ----- Asignación, print y read -----
 
-    # Asignación y print y read
-
-    def generar_asignacion(self, linea=None):
-        """(=, valor, _, destino). El cubo dice si el tipo se puede asignar."""
-        self.pila_operadores.sacar()   # el "="
-        valor, tipo_valor = self._sacar_operando()
-        destino, tipo_destino = self._sacar_operando()
-        if tipo_resultante("=", tipo_destino, tipo_valor) == ERROR:
-            raise ErrorSemantico(
-                f"no se puede asignar un valor {tipo_valor} a '{self.nombre(destino)}', "
-                f"que es {tipo_destino}", linea,
-            )
-        self._anotar("generar asignación", self._generar("=", valor, None, destino))
+    def generar_asignacion(self, variable, linea=None):
+        # x = expresión  ->  (=, resultado de la expresión, _, x)
+        valor = self.PilaO.sacar()
+        tipo = self.PTipos.sacar()
+        if tipo_resultante("=", variable.tipo, tipo) == ERROR:
+            raise ErrorSemantico(f"no se puede asignar un valor {tipo} a '{variable.nombre}', "
+                                 f"que es {variable.tipo}", linea)
+        self.fila.encolar(Cuadruplo("=", valor, resultado=variable.direccion))
 
     def generar_print(self):
-        valor, _ = self._sacar_operando()
-        self._anotar("generar print", self._generar("print", None, None, valor))
+        # print(expresión)  ->  (print, _, _, resultado)
+        valor = self.PilaO.sacar()
+        self.PTipos.sacar()
+        self.fila.encolar(Cuadruplo("print", resultado=valor))
 
     def generar_print_letrero(self, texto):
+        # print("hola")  ->  (print, _, _, dirección de la constante "hola")
         direccion = self.direcciones.constante(texto, LETRERO)
-        self.nombres[direccion] = f'"{texto}"'
-        self._anotar("generar print", self._generar("print", None, None, direccion))
+        self.fila.encolar(Cuadruplo("print", resultado=direccion))
 
     def generar_println(self):
-        self._anotar("fin de print", self._generar("PRINTLN", None, None, None))
+        # al terminar el print  ->  (PRINTLN, _, _, _)
+        self.fila.encolar(Cuadruplo("PRINTLN"))
 
-    def generar_read(self):
-        """(READ, _, _, variable). La variable está en el tope de PilaO."""
-        variable, _ = self._sacar_operando()
-        self._anotar("generar read", self._generar("READ", None, None, variable))
+    def generar_read(self, variable):
+        # read(x)  ->  (READ, _, _, x)
+        self.fila.encolar(Cuadruplo("READ", resultado=variable.direccion))
 
-    # ------------------------------------------------------------------
-    # if y while
-    # ------------------------------------------------------------------
+    # ----- Saltos (if / else / while) -----
+
     def generar_gotof(self, estatuto, linea=None):
-        """
-        Fin de la condición. Genera (GOTOF, condición, _, ???) y guarda su
-        número en PSaltos: el destino se sabrá al terminar el cuerpo.
-        """
-        condicion, tipo = self._sacar_operando()
+        # la condición debe ser bool; (GOTOF, condición, _, ???) y su número va a PSaltos
+        condicion = self.PilaO.sacar()
+        tipo = self.PTipos.sacar()
         if tipo != BOOL:
             raise ErrorSemantico(
-                f"la condición del {estatuto} debe ser una comparación (se recibió {tipo})", linea
-            )
-        cuadruplo = self._generar("GOTOF", condicion, None, PENDIENTE)
-        self.pila_saltos.meter(self.siguiente - 1)
-        self._anotar(f"GOTOF pendiente ({estatuto})", cuadruplo)
+                f"la condición del {estatuto} debe ser una comparación (se recibió {tipo})", linea)
+        self.fila.encolar(Cuadruplo("GOTOF", condicion))
+        self.PSaltos.meter(self.cont() - 1)
 
     def generar_else(self):
-        """
-        Se leyó else. Genera (GOTO, _, _, ???) para que la parte verdadera se
-        salte el else, y el GOTOF ya puede apuntar aquí (inicio del else).
-        """
-        cuadruplo = self._generar("GOTO", None, None, PENDIENTE)
-        gotof = self.pila_saltos.sacar()
-        self._rellenar(gotof, self.siguiente)
-        self.pila_saltos.meter(self.siguiente - 1)
-        self._anotar(f"GOTO pendiente; rellenar {gotof} con {self.siguiente}", cuadruplo)
+        # (GOTO, _, _, ???) para saltarse el else, y el GOTOF ya puede ir al else
+        self.fila.encolar(Cuadruplo("GOTO"))
+        falso = self.PSaltos.sacar()
+        self.PSaltos.meter(self.cont() - 1)
+        self.rellenar(falso, self.cont())
 
     def fin_if(self):
-        """El salto pendiente (GOTOF, o el GOTO del else) brinca al cuádruplo que sigue."""
-        pendiente = self.pila_saltos.sacar()
-        self._rellenar(pendiente, self.siguiente)
-        self._anotar(f"rellenar {pendiente} con {self.siguiente}")
+        # el salto pendiente (GOTOF, o el GOTO del else) va a lo que sigue del if
+        self.rellenar(self.PSaltos.sacar(), self.cont())
 
     def inicio_while(self):
-        """Guarda dónde empieza la condición: ahí se regresa en cada vuelta."""
-        self.pila_saltos.meter(self.siguiente)
-        self._anotar(f"guardar regreso {self.siguiente}")
+        # se guarda dónde empieza la condición, para regresar ahí en cada vuelta
+        self.PSaltos.meter(self.cont())
 
     def fin_while(self):
-        """Genera (GOTO, _, _, inicio) y el GOTOF apunta a lo que sigue del while."""
-        gotof = self.pila_saltos.sacar()
-        inicio = self.pila_saltos.sacar()
-        cuadruplo = self._generar("GOTO", None, None, inicio)
-        self._rellenar(gotof, self.siguiente)
-        self._anotar(f"GOTO {inicio}; rellenar {gotof} con {self.siguiente}", cuadruplo)
+        # (GOTO, _, _, inicio) y el GOTOF sale a lo que sigue del while
+        fin = self.PSaltos.sacar()
+        regreso = self.PSaltos.sacar()
+        self.fila.encolar(Cuadruplo("GOTO", resultado=regreso))
+        self.rellenar(fin, self.cont())
 
-    # ------------------------------------------------------------------
-    # Programa y funciones
-    # ------------------------------------------------------------------
+    # ----- Programa y funciones -----
+
     def generar_goto_main(self):
-        """Cuádruplo 1: brincar las funciones e ir a main (destino pendiente)."""
-        cuadruplo = self._generar("GOTO", None, None, PENDIENTE, ("GOTO", None, None, None))
-        self.pila_saltos.meter(self.siguiente - 1)
-        self._anotar("GOTO main pendiente", cuadruplo)
+        # el primer cuádruplo salta a main: (GOTO, _, _, ???)
+        self.fila.encolar(Cuadruplo("GOTO"))
+        self.PSaltos.meter(self.cont() - 1)
 
     def inicio_main(self):
-        """El GOTO del cuádruplo 1 ya sabe a dónde ir: aquí."""
-        self._rellenar(self.pila_saltos.sacar(), self.siguiente)
-        self.temporales = 0
-        self._anotar(f"rellenar GOTO main con {self.siguiente}")
+        # se rellena el GOTO del cuádruplo 1 con el inicio de main
+        self.rellenar(self.PSaltos.sacar(), self.cont())
 
     def fin_programa(self):
-        self._anotar("fin", self._generar("END", None, None, None))
+        self.fila.encolar(Cuadruplo("END"))
 
     def inicio_funcion(self, funcion):
-        funcion.inicio = self.siguiente
-        self.temporales = 0
+        # la función empieza en el cuádruplo que sigue
+        funcion.inicio = self.cont()
 
     def fin_funcion(self):
-        self._anotar("fin de función", self._generar("ENDFUNC", None, None, None))
-
-    def generar_era(self, funcion):
-        """
-        (ERA, _, _, función). Empieza a contar los argumentos de esta llamada.
-        Mete un fondo falso: si la llamada está a media expresión (`a + f(b)`),
-        los argumentos no deben tocar los operadores que esperan afuera.
-        """
-        self.pila_llamadas.meter([funcion, 0])
-        self.pila_operadores.meter(FONDO_FALSO)
-        cuadruplo = self._generar("ERA", None, None, funcion.nombre)
-        self._anotar(f"ERA {funcion.nombre}", cuadruplo)
-
-    def generar_param(self, linea=None):
-        """
-        El argumento está en el tope de PilaO. Su tipo debe poder asignarse al
-        del parámetro que le toca. Genera (PARAM, argumento, _, parámetro).
-        """
-        argumento, tipo = self._sacar_operando()
-        llamada = self.pila_llamadas.tope()
-        funcion, k = llamada
-        llamada[1] += 1
-        if k >= len(funcion.parametros):
-            return   # sobran argumentos: el error lo da generar_gosub, ya con el total
-        tipo_parametro = funcion.parametros[k]
-        if tipo_resultante("=", tipo_parametro, tipo) == ERROR:
-            raise ErrorSemantico(
-                f"el argumento {k + 1} de '{funcion.nombre}' debe ser {tipo_parametro} "
-                f"(se recibió {tipo})", linea,
-            )
-        parametro = funcion.direcciones_parametros[k]
-        nombre_parametro = [v.nombre for v in funcion.variables if v.es_parametro][k]
-        cuadruplo = self._generar(
-            "PARAM", argumento, None, parametro,
-            ("PARAM", self.nombre(argumento), None, nombre_parametro),
-        )
-        self._anotar(f"PARAM {k + 1}", cuadruplo)
-
-    def generar_gosub(self, linea=None):
-        """Revisa que lleguen tantos argumentos como parámetros y genera GOSUB."""
-        funcion, recibidos = self.pila_llamadas.sacar()
-        esperados = len(funcion.parametros)
-        if recibidos != esperados:
-            raise ErrorSemantico(
-                f"la función '{funcion.nombre}' espera {esperados} argumento"
-                f"{'' if esperados == 1 else 's'} y recibió {recibidos}", linea,
-            )
-        self.pila_operadores.sacar()   # el fondo falso de generar_era
-        cuadruplo = self._generar("GOSUB", funcion.nombre, None, funcion.inicio)
-        self._anotar(f"GOSUB {funcion.nombre}", cuadruplo)
-        return funcion
+        self.fila.encolar(Cuadruplo("ENDFUNC"))
 
     def generar_return(self, funcion, linea=None):
-        """
-        `return expresión;`: el valor está en el tope de PilaO. Genera
-        (RETURN, valor, _, buzón): copia el valor al buzón global y sale.
-        """
-        valor, tipo_valor = self._sacar_operando()
+        # return expresión  ->  (RETURN, valor, _, buzón global de la función)
+        valor = self.PilaO.sacar()
+        tipo = self.PTipos.sacar()
         if funcion.tipo == TIPO_PROGRAMA:
             raise ErrorSemantico("return solo se puede usar dentro de una función", linea)
         if funcion.tipo == TIPO_VOID:
             raise ErrorSemantico(
-                f"la función '{funcion.nombre}' es void y no puede regresar un valor", linea
-            )
-        if tipo_resultante("=", funcion.tipo, tipo_valor) == ERROR:
-            raise ErrorSemantico(
-                f"la función '{funcion.nombre}' es {funcion.tipo} y se quiso regresar "
-                f"un {tipo_valor}", linea,
-            )
+                f"la función '{funcion.nombre}' es void y no puede regresar un valor", linea)
+        if tipo_resultante("=", funcion.tipo, tipo) == ERROR:
+            raise ErrorSemantico(f"la función '{funcion.nombre}' es {funcion.tipo} y se quiso "
+                                 f"regresar un {tipo}", linea)
         funcion.tiene_return = True
-        self.nombres[funcion.direccion_retorno] = funcion.nombre
-        cuadruplo = self._generar("RETURN", valor, None, funcion.direccion_retorno)
-        self._anotar("generar return", cuadruplo)
+        self.fila.encolar(Cuadruplo("RETURN", valor, resultado=funcion.direccion_retorno))
+
+    # ----- Llamadas a función -----
+
+    def generar_era(self, funcion):
+        # (ERA, _, _, función) y se empiezan a contar los argumentos (k = 0)
+        self.fila.encolar(Cuadruplo("ERA", resultado=funcion.nombre))
+        self.PLlamadas.meter([funcion, 0])
+        self.POper.meter(FONDO_FALSO)   # los argumentos no se mezclan con la expresión de afuera
+
+    def generar_param(self, linea=None):
+        # se valida el argumento contra el parámetro k: (PARAM, argumento, _, parámetro k)
+        argumento = self.PilaO.sacar()
+        tipo = self.PTipos.sacar()
+        llamada = self.PLlamadas.tope()
+        funcion, k = llamada
+        llamada[1] += 1
+        if k >= len(funcion.parametros):
+            return   # sobran argumentos: el error lo da generar_gosub, ya con el total
+        if tipo_resultante("=", funcion.parametros[k], tipo) == ERROR:
+            raise ErrorSemantico(f"el argumento {k + 1} de '{funcion.nombre}' debe ser "
+                                 f"{funcion.parametros[k]} (se recibió {tipo})", linea)
+        self.fila.encolar(Cuadruplo("PARAM", argumento, resultado=funcion.direcciones_parametros[k]))
+
+    def generar_gosub(self, linea=None):
+        # se valida que no falten ni sobren argumentos: (GOSUB, función, _, inicio)
+        funcion, recibidos = self.PLlamadas.sacar()
+        esperados = len(funcion.parametros)
+        if recibidos != esperados:
+            raise ErrorSemantico(f"la función '{funcion.nombre}' espera {esperados} argumento"
+                                 f"{'' if esperados == 1 else 's'} y recibió {recibidos}", linea)
+        self.POper.sacar()   # el fondo falso de generar_era
+        self.fila.encolar(Cuadruplo("GOSUB", funcion.nombre, resultado=funcion.inicio))
+        return funcion
 
     def recibir_valor_de_regreso(self, funcion, linea=None):
-        """
-        Una llamada a media expresión: `x = suma(1, 2) * 3;`. Justo después del
-        GOSUB copia el buzón a un temporal, (=, buzón, _, t1), y el temporal
-        entra a PilaO como cualquier operando. Se copia de inmediato porque
-        otra llamada a la misma función (recursión) pisaría el buzón.
-        """
+        # x = f(1) * 3;  ->  (=, buzón, _, t1) y t1 entra a PilaO.
+        # Se copia de inmediato porque otra llamada (recursión) pisaría el buzón.
         if funcion.tipo == TIPO_VOID:
-            raise ErrorSemantico(
-                f"la función '{funcion.nombre}' es void: no regresa un valor y no "
-                f"se puede usar en una expresión", linea,
-            )
-        self.nombres[funcion.direccion_retorno] = funcion.nombre
-        temporal = self._nuevo_temporal(funcion.tipo)
-        cuadruplo = self._generar("=", funcion.direccion_retorno, None, temporal)
-        self.pila_operandos.meter(temporal)
-        self.pila_tipos.meter(funcion.tipo)
-        self._anotar(f"valor de {funcion.nombre}", cuadruplo)
+            raise ErrorSemantico(f"la función '{funcion.nombre}' es void: no regresa un valor "
+                                 f"y no se puede usar en una expresión", linea)
+        temporal = self.direcciones.temporal(funcion.tipo)
+        self.fila.encolar(Cuadruplo("=", funcion.direccion_retorno, resultado=temporal))
+        self.meter_operando(temporal, funcion.tipo)
 
-    # ------------------------------------------------------------------
-    # Para mostrar
-    # ------------------------------------------------------------------
+    # ----- Para revisar e imprimir -----
+
     def pilas_vacias(self):
-        """Al terminar de compilar no debe quedar nada en ninguna pila."""
-        return all(pila.esta_vacia() for pila in (
-            self.pila_operandos, self.pila_tipos, self.pila_operadores,
-            self.pila_saltos, self.pila_llamadas))
+        # al terminar de compilar no debe quedar nada en ninguna pila
+        return all(pila.esta_vacia() for pila in
+                   (self.PilaO, self.PTipos, self.POper, self.PSaltos, self.PLlamadas))
 
-    def como_texto(self, legible=True):
-        """La fila numerada: con direcciones y, al lado, con nombres."""
-        renglones = [(numero, str(c), c.texto_legible())
-                     for numero, c in enumerate(self.fila, start=1)]
-        if not renglones:
-            return ""
-        ancho = max(len(direcciones) for _, direcciones, _ in renglones)
-        return "\n".join(
-            f"{numero:>3}: {direcciones:<{ancho}}    {nombres}" if legible
-            else f"{numero:>3}: {direcciones}"
-            for numero, direcciones, nombres in renglones
-        )
-
-    def traza_como_texto(self):
-        """Tabla con las pilas después de cada paso (opción --traza)."""
-        def celda(valores):
-            return " ".join(str(valor) for valor in valores) or "-"
-
-        renglones = [("ACCIÓN", "PilaO", "PTipos", "POper", "PSaltos", "CUÁDRUPLO")]
-        for paso in self.traza or []:
-            renglones.append((paso["accion"], celda(paso["operandos"]), celda(paso["tipos"]),
-                              celda(paso["operadores"]), celda(paso["saltos"]), paso["cuadruplo"]))
-        anchos = [max(len(renglon[i]) for renglon in renglones) for i in range(6)]
-        return "\n".join(
-            "  ".join(campo.ljust(ancho) for campo, ancho in zip(renglon, anchos)).rstrip()
-            for renglon in renglones
-        )
+    def como_texto(self):
+        return "\n".join(f"{numero:>3}: {cuadruplo}"
+                         for numero, cuadruplo in enumerate(self.fila, start=1))
 
 
 def tipo_de_constante(valor):

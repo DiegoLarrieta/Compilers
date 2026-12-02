@@ -208,10 +208,9 @@ def p_estatuto(p):
 # --- read:  read(x); -------------------------------------------------------
 def p_estatuto_read(p):
     'estatuto_read : READ LPAREN ID RPAREN SEMICOLON'
-    # La variable debe existir. Va a PilaO y se genera (READ, _, _, variable).
+    # La variable debe existir. Se genera (READ, _, _, variable).
     variable = directorio.buscar_variable(p[3], p.lineno(3))
-    generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
-    generador.generar_read()
+    generador.generar_read(variable)
 
 
 # --- return:  return a + b; ----------------------------------------------
@@ -226,16 +225,15 @@ def p_estatuto_return(p):
 def p_asignacion(p):
     'asignacion : destino_asignacion expresion SEMICOLON'
     # Punto 12. Ejemplo: `x = y + 1;` -> (+, y, 1, t1) y luego (=, t1, _, x)
-    generador.generar_asignacion(p.lineno(3))
+    # p[1] es la variable de la izquierda (la regresó destino_asignacion).
+    generador.generar_asignacion(p[1], p.lineno(3))
 
 
 def p_destino_asignacion(p):
     'destino_asignacion : ID ASSIGN'
-    # Puntos S6, 10 y 11: la variable de la izquierda debe existir.
-    # Ella va a PilaO y el = va a POper.
-    variable = directorio.buscar_variable(p[1], p.lineno(1))
-    generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
-    generador.meter_operador(p[2])
+    # Puntos S6, 10 y 11: la variable de la izquierda debe existir. Se busca
+    # aquí, antes de leer la expresión, y se le pasa a la asignación en p[0].
+    p[0] = directorio.buscar_variable(p[1], p.lineno(1))
 
 
 # --- if:  if (x > 0) { ... } else { ... }; -------------------------------
@@ -411,7 +409,7 @@ def p_operando_id(p):
     'operando : ID'
     # Puntos S7 y 1: la variable debe existir. Va a PilaO y su tipo a PTipos.
     variable = directorio.buscar_variable(p[1], p.lineno(1))
-    generador.meter_operando(variable.direccion, variable.tipo, variable.nombre)
+    generador.meter_operando(variable.direccion, variable.tipo)
 
 
 def p_operando_llamada(p):
@@ -455,15 +453,14 @@ class Compilacion:
         self.cuadruplos = generador.cuadruplos
 
 
-def compilar(codigo, con_traza=False):
+def compilar(codigo):
     """
     Compila el texto de un programa BabyDuck y regresa una Compilacion.
     Si hay un error lanza ErrorLexico, ErrorSintactico o ErrorSemantico.
-    Con con_traza=True guarda también las pilas después de cada paso.
     """
     global directorio, generador
     direcciones = Direcciones()
     directorio = DirectorioFunciones(direcciones)
-    generador = GeneradorCuadruplos(direcciones, con_traza)
+    generador = GeneradorCuadruplos(direcciones)
     _parser.parse(codigo, lexer=construir_lexer())
     return Compilacion(directorio, generador)

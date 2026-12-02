@@ -15,6 +15,8 @@ import unittest
 from semantica.errores import ErrorBabyDuck, ErrorSemantico
 from semantica.estructuras import Fila, Pila
 from parser import compilar
+from pruebas.legible import legibles, texto
+from semantica.direcciones import segmento_y_tipo
 
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programas")
 
@@ -30,7 +32,7 @@ def cuadruplos(cuerpo, extra=""):
     """Compila los estatutos dentro de un main y regresa los cuádruplos de main (legibles)."""
     compilacion = compilar(f"program p; {VARIABLES} {extra} main {{ {cuerpo} }} end")
     assert compilacion.generador.pilas_vacias(), "quedaron elementos en las pilas"
-    todos = [cuadruplo.como_tupla_legible() for cuadruplo in compilacion.cuadruplos]
+    todos = legibles(compilacion)
     inicio_main = todos[0][3]          # el cuádruplo 1 es (GOTO, _, _, inicio de main)
     return todos[inicio_main - 1:-1]   # sin el END final
 
@@ -215,7 +217,7 @@ class PruebasEstatutos(unittest.TestCase):
             "main { g = 1; } end"
         )
         self.assertEqual(
-            [cuadruplo.texto_legible() for cuadruplo in compilacion.cuadruplos],
+            [texto(c) for c in legibles(compilacion)],
             ["(GOTO, _, _, 6)", "(*, n, 2, t1)", "(=, t1, _, t)", "(=, t, _, g)",
              "(ENDFUNC, _, _, _)", "(=, 1, _, g)", "(END, _, _, _)"],
         )
@@ -227,9 +229,11 @@ class PruebasTipos(unittest.TestCase):
             cuadruplos(cuerpo)
         self.assertIn(fragmento, str(contexto.exception))
 
-    def tipos_de_traza(self, cuerpo):
-        compilacion = compilar(f"program p; {VARIABLES} main {{ {cuerpo} }} end", con_traza=True)
-        return compilacion.generador.traza
+    def tipo_del_temporal(self, cuerpo, operador):
+        # el temporal del resultado vive en el segmento de su tipo (5000 int, 6000 float...)
+        compilacion = compilar(f"program p; {VARIABLES} main {{ {cuerpo} }} end")
+        cuadruplo = next(c for c in compilacion.cuadruplos if c.operador == operador)
+        return segmento_y_tipo(cuadruplo.resultado)[1]
 
     def test_int_a_float_si(self):
         cuadruplos("x = a;")
@@ -241,12 +245,8 @@ class PruebasTipos(unittest.TestCase):
         self.assertErrorSemantico("a = b + x;", "no se puede asignar")   # int + float = float
 
     def test_tipo_del_temporal(self):
-        traza = self.tipos_de_traza("x = a + y;")
-        paso = next(p for p in traza if p["accion"] == "resolver +")
-        self.assertEqual(paso["tipos"][-1], "float")
-        traza = self.tipos_de_traza("a = b / c;")
-        paso = next(p for p in traza if p["accion"] == "resolver /")
-        self.assertEqual(paso["tipos"][-1], "int")
+        self.assertEqual(self.tipo_del_temporal("x = a + y;", "+"), "float")
+        self.assertEqual(self.tipo_del_temporal("a = b / c;", "/"), "int")
 
     def test_bool_no_se_asigna_ni_se_opera(self):
         self.assertErrorSemantico("a = b > c;", "no se puede asignar un valor bool")
@@ -269,27 +269,6 @@ class PruebasTipos(unittest.TestCase):
                 self.assertIn(fragmento, str(contexto.exception))
 
 
-class PruebasTraza(unittest.TestCase):
-    def test_pilas_paso_a_paso(self):
-        compilacion = compilar(f"program p; {VARIABLES} main {{ a = b + c * d; }} end",
-                               con_traza=True)
-        # se omiten los pasos del GOTO a main y del END.
-        pasos = [(p["accion"], p["operandos"], p["operadores"]) for p in compilacion.generador.traza
-                 if "main" not in p["accion"] and p["accion"] != "fin"]
-        self.assertEqual(pasos, [
-            ("meter operando a", ["a"], []),
-            ("meter operador =", ["a"], ["="]),
-            ("meter operando b", ["a", "b"], ["="]),
-            ("meter operador +", ["a", "b"], ["=", "+"]),
-            ("meter operando c", ["a", "b", "c"], ["=", "+"]),
-            ("meter operador *", ["a", "b", "c"], ["=", "+", "*"]),
-            ("meter operando d", ["a", "b", "c", "d"], ["=", "+", "*"]),
-            ("resolver *", ["a", "b", "t1"], ["=", "+"]),
-            ("resolver +", ["a", "t2"], ["="]),
-            ("generar asignación", [], []),
-        ])
-
-
 class PruebasArchivos(unittest.TestCase):
     def test_todos_los_archivos_estan_clasificados(self):
         for ruta in sorted(glob.glob(os.path.join(CARPETA, "*.bd"))):
@@ -306,10 +285,10 @@ class PruebasArchivos(unittest.TestCase):
         compilacion = compilar(leer("expresiones.bd"))
         # dos cuádruplos más (GOTO a main y END) y vista legible.
         # un PRINTLN al final de cada uno de sus 2 print.
-        texto = [cuadruplo.texto_legible() for cuadruplo in compilacion.cuadruplos]
-        self.assertEqual(len(texto), 37)
-        self.assertEqual(texto[4:7], ["(*, b, c, t1)", "(+, a, t1, t2)", "(=, t2, _, d)"])
-        self.assertEqual(texto[-3:-1], ["(print, _, _, t19)", "(PRINTLN, _, _, _)"])
+        texto_fila = [texto(c) for c in legibles(compilacion)]
+        self.assertEqual(len(texto_fila), 37)
+        self.assertEqual(texto_fila[4:7], ["(*, b, c, t1)", "(+, a, t1, t2)", "(=, t2, _, d)"])
+        self.assertEqual(texto_fila[-3:-1], ["(print, _, _, t19)", "(PRINTLN, _, _, _)"])
 
 
 if __name__ == "__main__":

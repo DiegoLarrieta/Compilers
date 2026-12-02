@@ -13,6 +13,7 @@ import unittest
 
 from maquina_virtual.maquina import ejecutar
 from parser import compilar
+from pruebas.legible import legibles
 from semantica.errores import ErrorEjecucion, ErrorSemantico
 
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programas")
@@ -48,7 +49,7 @@ def correr(codigo, entradas=()):
 
 def cuadruplos(codigo):
     """Los cuádruplos con nombres, para leerlos fácil."""
-    return [cuadruplo.como_tupla_legible() for cuadruplo in compilar(codigo).cuadruplos]
+    return legibles(compilar(codigo))
 
 
 # ---------------------------------------------------------------------------
