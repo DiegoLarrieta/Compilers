@@ -1,8 +1,10 @@
-# Revisamos que los tokens sigan la gramatica y que las reglas semánticas se cumplan.
+# Revisamos que los tokens vengan en un orden valido, segun nuestra gramatica .
 # Si no hay errores, se generan los cuádruplos y se ejecutan en la máquina virtual.
 
-import ply.yacc as yacc 
+import ply.yacc as yacc # lee todas, arma Tabla LALR -> Pila analiza el programa.
 
+# Bottom up  , tokens -> juntando en reglas mas grandes -> programa
+# Cada que junta una regla se llama reducir y corre codigo de funcion p
 from lexer import construir_lexer, tokens 
 from semantica.direcciones import Direcciones
 from semantica.directorio import DirectorioFunciones
@@ -13,13 +15,13 @@ from semantica.generador import (OPERADORES_MULTIPLICACION, OPERADORES_RELACIONA
 start = "programa"
 
 # Se crean de nuevo en cada compilar(); los puntos neurálgicos los van llenando.
-directorio = None # funciones y variables
+directorio = None # Al declarar se anota, revisa que no este repetido | Al usar, existe 
 generador = None # genera los cuadruplos 
 
 def p_programa(p):
     'programa : inicio_programa SEMICOLON vars funciones inicio_main body END'
-    generador.fin_programa()
-    directorio.fin_programa()
+    generador.fin_programa() # conforme el parser lee , generador acomoda en pilas POp ...
+    directorio.fin_programa() 
 
 def p_inicio_programa(p):
     'inicio_programa : PROGRAM ID'
@@ -69,7 +71,10 @@ def p_funcion(p):
     generador.fin_funcion()
     directorio.fin_funcion(p.lineno(8))
 
-# Recursividad : da de alta la funcion antes de leer el cuerpo 
+# Recursividad : da de alta la funcion antes de leer el cuerpo . asi se puede llamar a si misma
+# VM : crea su propia memoria y apila la direccion que se queda igual  
+# Cada llamara crea su propia memria con era y gosub 
+
 def p_nombre_funcion(p):
     '''nombre_funcion : tipo ID
                     | VOID ID'''

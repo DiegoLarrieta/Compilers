@@ -13,6 +13,8 @@ class MemoriaEjecucion:
         self.segmento = segmento
         self.casillas = {tipo: [None] * cuantas for tipo, cuantas in conteo.items()}
 
+
+
     def _ubicar(self, direccion):
         """Dirección virtual -> (arreglo del tipo, desplazamiento)."""
         segmento, tipo = segmento_y_tipo(direccion)
@@ -22,6 +24,7 @@ class MemoriaEjecucion:
             raise ErrorEjecucion(f"la dirección {direccion} no existe en la memoria {self.segmento}")
         return arreglo, desplazamiento
 
+    # Cuando se lee una casilla que nunca se escribio da error 
     def leer(self, direccion):
         arreglo, i = self._ubicar(direccion)
         if arreglo[i] is None:

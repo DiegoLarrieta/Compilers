@@ -1,7 +1,7 @@
-# Tabla de Constantes y Variables
+# Tabla de Constantes y Variables ma
 
 # Constantes: Guarda cada constante una sola vez con su dirrecion. 
-# Variables : 
+# Variables : Guarda tipo y direccion 
 
 class Variable:
     def __init__(self, nombre, tipo, es_parametro=False, direccion=None):

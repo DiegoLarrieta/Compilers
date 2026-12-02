@@ -6,8 +6,8 @@ from semantica.cubo_semantico import BOOL, FLOAT, INT
 from semantica.direcciones import CONSTANTE, GLOBAL, LETRERO, LOCAL, segmento_y_tipo
 from semantica.errores import ErrorEjecucion
 
-# Si la pila crece más que esto, casi seguro es una recursión que no termina.
 LIMITE_LLAMADAS = 100000
+
 
 # Python no deja imprimir enteros de más de 4300 dígitos (fact(5000) tiene 16326).
 if hasattr(sys, "set_int_max_str_digits"):
@@ -25,6 +25,7 @@ class MaquinaVirtual:
     istruction pointer: el número del cuádruplo que toca
     """
 
+    #  Guardamos cuadruplos y directorio. 
     def __init__(self, compilacion, imprimir=print, limite_pasos=None, leer_entrada=input):
         self.cuadruplos = compilacion.cuadruplos
         self.directorio = compilacion.directorio
@@ -33,8 +34,11 @@ class MaquinaVirtual:
         self.limite_pasos = limite_pasos    # para pruebas: corta un ciclo infinito
 
         programa = self.directorio.funciones[self.directorio.nombre_programa]
+
+        #Crea memoria global y constante 
         self.memoria_global = MemoriaEjecucion(GLOBAL, programa.recursos.get(GLOBAL, {}))
         self.memoria_constante = MemoriaEjecucion(CONSTANTE, programa.recursos.get(CONSTANTE, {}))
+
         # se pasa cada constante de la tabla de constantes a su memoria
         for direccion, valor in compilacion.direcciones.tabla_constantes.valores():
             self.memoria_constante.escribir(direccion, valor)
@@ -44,9 +48,9 @@ class MaquinaVirtual:
         self.renglon = []       # lo que lleva el print actual
         self.ip = 1             # los cuádruplos se numeran desde 1
 
-    # ----- Memoria -----
-
+    # En que memoria vive esa direccion
     def memoria_de(self, direccion, registro=None):
+
         # según el rango de la dirección se decide en qué memoria está
         segmento, _ = segmento_y_tipo(direccion)
         if segmento == GLOBAL:
@@ -56,11 +60,13 @@ class MaquinaVirtual:
         registro = registro or self.pila[-1]      # local o temporal: la llamada actual
         return registro.local if segmento == LOCAL else registro.temporal
 
+    
+    # Busca la memoria 
     def leer(self, direccion):
         return self.memoria_de(direccion).leer(direccion)
 
+    # Revisamos que el valor no sea constante y convierte el valor al tipo de la direccion
     def escribir(self, direccion, valor, registro=None):
-        # el valor se convierte al tipo de la dirección (3 en un float -> 3.0)
         segmento, tipo = segmento_y_tipo(direccion)
         if segmento == CONSTANTE:
             raise ErrorEjecucion(f"no se puede cambiar la constante {direccion}")
@@ -70,10 +76,9 @@ class MaquinaVirtual:
             valor = int(valor)
         self.memoria_de(direccion, registro).escribir(direccion, valor)
 
-    # ----- Ejecución -----
-
+    # Ciclo 
     def ejecutar(self):
-        # procesador: lee el cuádruplo del IP y hace lo que dice su operador, hasta END
+        # lee el cuádruplo del IP y hace lo que dice su operador, hasta END
         pasos = 0
         while True:
             cuadruplo = self.cuadruplos[self.ip - 1]
@@ -87,7 +92,8 @@ class MaquinaVirtual:
             except ErrorEjecucion as error:
                 # se agrega en qué cuádruplo falló
                 raise ErrorEjecucion(f"{error.mensaje}, en el cuádruplo {self.ip} {cuadruplo}") from None
-
+            
+    # Cada cuadruplo trae : 
     def ejecutar_cuadruplo(self, cuadruplo):
         op = cuadruplo.operador
         izq = cuadruplo.izquierdo
@@ -96,7 +102,7 @@ class MaquinaVirtual:
 
         if op == "+":
             self.escribir(res, self.leer(izq) + self.leer(der))
-            self.ip += 1
+            self.ip += 1  # Apuntar al sigueinte cuadruplo 
 
         elif op == "-":
             self.escribir(res, self.leer(izq) - self.leer(der))
@@ -134,6 +140,7 @@ class MaquinaVirtual:
             self.escribir(res, -self.leer(izq))
             self.ip += 1
 
+        # Asignacion 
         elif op == "=":
             self.escribir(res, self.leer(izq))
             self.ip += 1
@@ -148,6 +155,7 @@ class MaquinaVirtual:
             self.renglon = []
             self.ip += 1
 
+        # Pide un valor y lo convierte al tipo de la variable 
         elif op == "READ":
             # el usuario escribe un texto y se convierte al tipo de la variable
             try:
@@ -162,6 +170,7 @@ class MaquinaVirtual:
             self.escribir(res, valor)
             self.ip += 1
 
+        # if / while son gotof : falso - goto
         elif op == "GOTO":
             self.ip = res
 

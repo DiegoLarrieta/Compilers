@@ -76,7 +76,6 @@ t_RBRACKET = r"\]"
 t_ignore = " \t\r"   # espacios y tabuladores no generan token
 
 #Constantes 
-
 def t_CTE_FLOAT(t):
     r"\d+\.\d+" # Uno o mas digitos , un punto , y uno o mas digitos
     t.value = float(t.value)   

@@ -1,21 +1,6 @@
 """
 cuadruplo.py - Un cuádruplo: (operador, izquierdo, derecho, resultado).
 
-Los campos son DIRECCIONES VIRTUALES (ver direcciones.py). Un campo que no se
-usa vale VACIO (None) y se imprime como _.
-
-    + - * / > < != = neg       aritméticos, relacionales, asignación, menos unario
-    (print,   _,         _, valor)       agrega un valor al renglón
-    (PRINTLN, _,         _, _)           imprime el renglón
-    (READ,    _,         _, variable)    lee un valor del usuario y lo guarda
-    (GOTO,    _,         _, destino)     salto
-    (GOTOF,   condición, _, destino)     salto si la condición es falsa
-    (ERA,     _,         _, función)     reserva la memoria de la función
-    (PARAM,   argumento, _, parámetro)   copia el argumento al parámetro
-    (GOSUB,   función,   _, inicio)      entra a la función
-    (RETURN,  valor,     _, buzón)       deja el valor en el buzón global y sale
-    (ENDFUNC, _,         _, _)           sale de la función
-    (END,     _,         _, _)           fin del programa
 """
 
 VACIO = None   # para los espacios del cuádruplo que no se usan
